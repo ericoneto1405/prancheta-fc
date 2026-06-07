@@ -171,20 +171,25 @@ export class MatchView {
   }
 
   // Atualiza posições em tempo real com base nos eventos
-  updateBallAndPlayers(possession, type, attackingTeam = null) {
+  updateBallAndPlayers(possession, type, attackingTeam = null, player = null) {
     if (!this.ball) return;
 
     const targetPos = this.getBallTargetCoordinates(possession, type, attackingTeam);
     this.currentPossession = possession;
     this.currentAction = type;
     this.actionUntil = performance.now() + (type === 'shot' || type === 'goal' ? 900 : 650);
+
+    if (player && type === 'build-up' && this.startPlayerRun(attackingTeam, player)) {
+      this.movePlayerBlocks(targetPos.x, targetPos.y, type, attackingTeam, player);
+      return;
+    }
     
     // Mover a bola para o destino
     const duration = type === 'shot' ? 350 : (type === 'build-up' ? 450 : 600);
     this.moveBallTo(targetPos.x, targetPos.y, duration, type === 'shot' || type === 'goal');
 
     // Dar dinamismo: mover ligeiramente os blocos de jogadores
-    this.movePlayerBlocks(targetPos.x, targetPos.y, type, attackingTeam);
+    this.movePlayerBlocks(targetPos.x, targetPos.y, type, attackingTeam, player);
     this.prioritizePlayersNearBall(targetPos.x, targetPos.y, attackingTeam, type);
 
     // Efeitos visuais na bola
@@ -277,67 +282,91 @@ export class MatchView {
   }
 
   // Faz os jogadores darem alguns passos em direção à bola de forma coordenada
-  movePlayerBlocks(ballX, ballY, type = 'possession', attackingTeam = null) {
-    this.playerTokens.forEach(tokenObj => {
-      const { data } = tokenObj;
-      const basePos = data; // Contém as coordenadas originais x, y da tática
-      
-      // Distância do jogador até a bola
-      const dx = ballX - basePos.x;
-
-      let shiftX = 0;
-      let shiftY = 0;
-      const hasBall = data.team === attackingTeam;
-      const isShot = type === 'shot' || type === 'goal' || type === 'miss';
-
-      // Se a bola estiver perto ou na metade do campo deles, eles se deslocam em bloco
-      if (data.team === 'A') {
-        // Time de baixo sobe a marcação se a bola for para o ataque
-        const attraction = (100 - ballY) / 100; // Quanto mais no ataque a bola estiver, mais o time sobe
-        shiftY = -attraction * (hasBall ? 9 : 6); // Sobem mais quando atacam
-        
-        // Defensores não sobem tanto quanto atacantes
-        if (data.role === 'DEF') shiftY *= 0.7;
-        if (data.role === 'GOL') shiftY *= 0.2; // Goleiro quase não sai
-        
-        // Puxar lateralmente em direção à bola
-        shiftX = dx * (hasBall ? 0.18 : 0.12);
-      } else {
-        // Time B (de cima) desce a marcação
-        const attraction = ballY / 100; 
-        shiftY = attraction * (hasBall ? 9 : 6); // Descem mais quando atacam
-        
-        if (data.role === 'DEF') shiftY *= 0.7;
-        if (data.role === 'GOL') shiftY *= 0.2;
-        
-        shiftX = dx * (hasBall ? 0.18 : 0.12);
-      }
-
-      if (data.role === 'MEI') shiftX *= 1.2;
-      if (data.role === 'ATA' && hasBall) shiftY *= 1.15;
-      if (isShot && data.role === 'GOL' && data.team !== attackingTeam) {
-        shiftX = dx * 0.35;
-        shiftY *= 1.4;
-      }
-
-      // Aplicar o deslocamento
-      const finalX = basePos.x + shiftX;
-      const finalY = basePos.y + shiftY;
-
-      // Limitar deslocamento para não sair do campo
-      const clampedX = Math.max(5, Math.min(95, finalX));
-      const clampedY = Math.max(5, Math.min(95, finalY));
-
-      tokenObj.target = this.percentToPixels(clampedX, clampedY);
+  movePlayerBlocks(ballX, ballY, type = 'possession', attackingTeam = null, featuredPlayer = null) {
+    const now = performance.now();
+    const activeTeam = attackingTeam || this.currentPossession;
+    const defendingTeam = activeTeam === 'A' ? 'B' : 'A';
+    const featuredToken = this.findTokenByPlayer(featuredPlayer);
+    const sortedByDistance = [...this.playerTokens].sort((a, b) => {
+      return this.getDistanceToBall(a, ballX, ballY) - this.getDistanceToBall(b, ballX, ballY);
     });
+
+    const selected = new Set();
+    const addPlayers = (filterFn, limit) => {
+      sortedByDistance
+        .filter(tokenObj => !selected.has(tokenObj) && filterFn(tokenObj))
+        .slice(0, limit)
+        .forEach(tokenObj => selected.add(tokenObj));
+    };
+
+    if (type === 'build-up') {
+      if (featuredToken) selected.add(featuredToken);
+      addPlayers(tokenObj => tokenObj.data.team === activeTeam && tokenObj.data.role === 'ATA', 2);
+      addPlayers(tokenObj => tokenObj.data.team === activeTeam && tokenObj.data.role === 'MEI', 1);
+      addPlayers(tokenObj => tokenObj.data.team === defendingTeam && tokenObj.data.role === 'DEF', 2);
+    } else if (type === 'shot' || type === 'goal' || type === 'miss') {
+      addPlayers(tokenObj => tokenObj.data.team === activeTeam && tokenObj.data.role === 'ATA', 1);
+      addPlayers(tokenObj => tokenObj.data.team === defendingTeam && tokenObj.data.role === 'GOL', 1);
+      addPlayers(tokenObj => tokenObj.data.team === defendingTeam && tokenObj.data.role === 'DEF', 2);
+    } else if (type === 'tackle') {
+      addPlayers(tokenObj => tokenObj.data.team === defendingTeam && tokenObj.data.role === 'DEF', 1);
+      addPlayers(tokenObj => tokenObj.data.role === 'MEI', 2);
+    } else {
+      addPlayers(tokenObj => tokenObj.data.team === activeTeam && tokenObj.data.role === 'MEI', 2);
+      addPlayers(tokenObj => tokenObj.data.team !== activeTeam && tokenObj.data.role === 'MEI', 1);
+    }
+
+    selected.forEach(tokenObj => {
+      this.moveSinglePlayerTowardBall(tokenObj, ballX, ballY, type, activeTeam);
+      tokenObj.priorityUntil = now + (type === 'shot' || type === 'goal' ? 1000 : 700);
+    });
+  }
+
+  startPlayerRun(attackingTeam, player) {
+    const runner = this.findTokenByPlayer(player);
+    if (!runner || !this.ballState) return false;
+
+    const direction = attackingTeam === 'A' ? -1 : 1;
+    const lateralDrift = runner.base.x < 50 ? 4 : -4;
+    const firstStep = {
+      x: Math.max(8, Math.min(92, runner.base.x + lateralDrift)),
+      y: Math.max(8, Math.min(92, runner.base.y + direction * 5))
+    };
+    const secondStep = {
+      x: Math.max(8, Math.min(92, runner.base.x - lateralDrift * 0.6)),
+      y: Math.max(8, Math.min(92, runner.base.y + direction * 10))
+    };
+    const now = performance.now();
+
+    runner.target = this.percentToPixels(firstStep.x, firstStep.y);
+    runner.priorityUntil = now + 900;
+    this.moveBallTo(firstStep.x, firstStep.y + direction * 1.4, 220, true);
+
+    setTimeout(() => {
+      runner.target = this.percentToPixels(secondStep.x, secondStep.y);
+      runner.priorityUntil = performance.now() + 650;
+      this.moveBallTo(secondStep.x, secondStep.y + direction * 1.2, 300, true);
+    }, 240);
+
+    return true;
+  }
+
+  findTokenByPlayer(player) {
+    if (!player) return null;
+    return this.playerTokens.find(tokenObj => tokenObj.data.player.id === player.id) || null;
   }
 
   prioritizePlayersNearBall(ballX, ballY, attackingTeam, type) {
     const now = performance.now();
     const priorityDuration = type === 'shot' || type === 'goal' ? 900 : 600;
     const activeTeam = attackingTeam || this.currentPossession;
+    const limit = type === 'shot' || type === 'goal' || type === 'miss' ? 3 : 2;
+    let movedCount = 0;
 
-    this.playerTokens.forEach(tokenObj => {
+    [...this.playerTokens]
+      .sort((a, b) => this.getDistanceToBall(a, ballX, ballY) - this.getDistanceToBall(b, ballX, ballY))
+      .forEach(tokenObj => {
+      if (movedCount >= limit) return;
       const { data, base } = tokenObj;
       const dx = ballX - base.x;
       const dy = ballY - base.y;
@@ -345,7 +374,7 @@ export class MatchView {
       const sameTeam = data.team === activeTeam;
       const reactsToShot = (type === 'shot' || type === 'goal' || type === 'miss') && data.team !== activeTeam && (data.role === 'GOL' || data.role === 'DEF');
 
-      if ((sameTeam && distance < 28) || reactsToShot) {
+      if ((sameTeam && distance < 18) || reactsToShot) {
         const pressure = sameTeam ? 0.35 : 0.25;
         const targetX = base.x + dx * pressure;
         const targetY = base.y + dy * pressure;
@@ -354,6 +383,7 @@ export class MatchView {
           Math.max(5, Math.min(95, targetY))
         );
         tokenObj.priorityUntil = now + priorityDuration;
+        movedCount++;
       }
     });
   }
@@ -402,30 +432,43 @@ export class MatchView {
   updateAmbientTargets(time) {
     if (time < this.actionUntil) return;
 
-    const ballPercent = this.ballState
-      ? this.pixelsToPercent(this.ballState.target.x, this.ballState.target.y)
-      : { x: 50, y: 50 };
-
-    this.playerTokens.forEach((tokenObj, index) => {
+    this.playerTokens.forEach(tokenObj => {
       if (time < tokenObj.priorityUntil) return;
-
-      const { data, base } = tokenObj;
-      const teamDirection = data.team === 'A' ? -1 : 1;
-      const roleDepth = {
-        GOL: 0.4,
-        DEF: 1.7,
-        MEI: 3.4,
-        ATA: 4.6
-      }[data.role] || 2.5;
-      const ballPullX = (ballPercent.x - base.x) * (data.role === 'GOL' ? 0.04 : 0.08);
-      const ballPullY = (ballPercent.y - base.y) * (data.role === 'GOL' ? 0.02 : 0.05);
-      const pulse = Math.sin(time / 850 + index * 1.7) * 1.1;
-      const lane = Math.cos(time / 1100 + index) * 0.7;
-
-      const targetX = Math.max(5, Math.min(95, base.x + ballPullX + lane));
-      const targetY = Math.max(5, Math.min(95, base.y + ballPullY + pulse + teamDirection * roleDepth * 0.12));
-      tokenObj.target = this.percentToPixels(targetX, targetY);
+      tokenObj.target = this.percentToPixels(tokenObj.base.x, tokenObj.base.y);
     });
+  }
+
+  getDistanceToBall(tokenObj, ballX, ballY) {
+    const dx = ballX - tokenObj.base.x;
+    const dy = ballY - tokenObj.base.y;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  moveSinglePlayerTowardBall(tokenObj, ballX, ballY, type, activeTeam) {
+    const { data, base } = tokenObj;
+    const dx = ballX - base.x;
+    const dy = ballY - base.y;
+    const sameTeam = data.team === activeTeam;
+    const pressure = this.getReactionPressure(data.role, type, sameTeam);
+    const targetX = Math.max(5, Math.min(95, base.x + dx * pressure.x));
+    const targetY = Math.max(5, Math.min(95, base.y + dy * pressure.y));
+    tokenObj.target = this.percentToPixels(targetX, targetY);
+  }
+
+  getReactionPressure(role, type, sameTeam) {
+    if (role === 'GOL') return { x: 0.28, y: 0.16 };
+    if (type === 'shot' || type === 'goal' || type === 'miss') {
+      if (role === 'DEF') return { x: 0.2, y: 0.16 };
+      return { x: 0.26, y: 0.2 };
+    }
+    if (type === 'build-up') {
+      if (role === 'ATA') return { x: 0.22, y: 0.24 };
+      if (role === 'MEI') return { x: 0.16, y: 0.14 };
+      return { x: 0.12, y: 0.1 };
+    }
+    if (type === 'tackle') return { x: 0.18, y: 0.14 };
+    if (role === 'MEI') return { x: sameTeam ? 0.14 : 0.1, y: sameTeam ? 0.1 : 0.08 };
+    return { x: 0.08, y: 0.06 };
   }
 
   setPaused(isPaused) {

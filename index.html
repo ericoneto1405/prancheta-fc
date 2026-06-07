@@ -13,17 +13,68 @@
   </head>
   <body>
     <div id="app">
-      <!-- TELA 1: MENU INICIAL -->
-      <section id="screen-menu" class="app-screen active">
+      <!-- TELA 1: REGRAS -->
+      <section id="screen-rules" class="app-screen active">
+        <div class="rules-container glass-panel">
+          <div class="logo-area">
+            <span class="badge-icon">⚽</span>
+            <h1>PRANCHETA <span class="highlight">FC</span></h1>
+            <p class="subtitle">Regras da campanha</p>
+          </div>
+
+          <div class="rules-grid">
+            <div class="rule-card">
+              <h2>Pontuação por fase</h2>
+              <div class="rule-list">
+                <span>Campeão <strong>1000</strong></span>
+                <span>Vice-campeão <strong>800</strong></span>
+                <span>3º lugar <strong>700</strong></span>
+                <span>4º lugar <strong>600</strong></span>
+                <span>Quartas <strong>450</strong></span>
+                <span>Oitavas <strong>300</strong></span>
+                <span>Dezesseis-avos <strong>150</strong></span>
+                <span>Fase de grupos <strong>50</strong></span>
+              </div>
+            </div>
+
+            <div class="rule-card">
+              <h2>Dificuldade</h2>
+              <div class="rule-list">
+                <span>Pote A <strong>x1.0</strong></span>
+                <span>Pote B <strong>x1.3</strong></span>
+                <span>Pote C <strong>x1.7</strong></span>
+                <span>Pote D <strong>x2.5</strong></span>
+              </div>
+            </div>
+
+            <div class="rule-card">
+              <h2>Bônus técnicos</h2>
+              <div class="rule-list">
+                <span>Invicto <strong>+150</strong></span>
+                <span>Melhor ataque <strong>+100</strong></span>
+                <span>Melhor defesa <strong>+100</strong></span>
+                <span>Artilheiro no seu time <strong>+50</strong></span>
+                <span>Líder de assistências <strong>+50</strong></span>
+                <span>Goleada por 4+ gols <strong>+20</strong></span>
+                <span>Passar nos pênaltis <strong>+10</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="rules-footer">
+            <p>A campanha termina quando sua seleção é eliminada ou campeã.</p>
+            <button id="btn-rules-continue" class="btn btn-primary btn-glow">Escolher Seleção</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 2: MENU INICIAL -->
+      <section id="screen-menu" class="app-screen">
         <div class="menu-container glass-panel">
           <div class="logo-area">
             <span class="badge-icon">⚽</span>
             <h1>PRANCHETA <span class="highlight">FC</span></h1>
-          </div>
-          
-          <div class="menu-card-decor">
-            <div class="decor-pitch-line"></div>
-            <div class="decor-ball"></div>
+            <p class="subtitle">Escolha sua seleção</p>
           </div>
 
           <div id="auth-panel" class="auth-panel">
@@ -42,9 +93,37 @@
             <button id="btn-logout" class="btn btn-secondary">Sair</button>
           </div>
 
+          <div class="team-choice-panel">
+            <div class="team-choice-header">
+              <h2>Seleções da Copa 2026</h2>
+              <span id="selected-team-summary">Nenhuma seleção escolhida</span>
+            </div>
+            <div id="coach-team-list" class="coach-team-list"></div>
+            <div id="team-preview-panel" class="team-preview-panel hidden">
+              <div class="team-preview-header">
+                <div>
+                  <h3 id="team-preview-title">Seleção</h3>
+                  <p id="team-preview-meta">Tática padrão</p>
+                </div>
+              </div>
+              <div class="team-preview-grid">
+                <div>
+                  <h4>Titulares</h4>
+                  <div id="preview-titulars-list" class="preview-player-list"></div>
+                </div>
+                <div>
+                  <h4>Reservas</h4>
+                  <div id="preview-reserves-list" class="preview-player-list"></div>
+                </div>
+              </div>
+            </div>
+            <select id="select-team-a" class="hidden" aria-hidden="true" tabindex="-1"></select>
+            <select id="select-team-b" class="hidden" aria-hidden="true" tabindex="-1"></select>
+          </div>
+
           <div class="action-area">
             <button id="btn-start-new" class="btn btn-primary btn-glow">
-              Iniciar Campanha da Copa
+              Assumir Seleção
             </button>
           </div>
 
@@ -69,11 +148,9 @@
             <!-- Coluna Esquerda: Escolha de Times e Tática -->
             <div class="setup-col-left">
             <div class="selection-card glass-panel">
-              <h3>Escolha quem voce vai treinar</h3>
+              <h3>Campanha</h3>
                 <div id="campaign-setup-info" class="campaign-info"></div>
-                <div id="coach-team-list" class="coach-team-list"></div>
-                <select id="select-team-a" class="hidden" aria-hidden="true" tabindex="-1"></select>
-                <select id="select-team-b" class="hidden" aria-hidden="true" tabindex="-1"></select>
+                <div id="group-calendar" class="group-calendar"></div>
               </div>
 
               <div class="tactics-card glass-panel">
@@ -85,8 +162,11 @@
                     <select id="select-formation-a" class="custom-select">
                       <option value="4-4-2">4-4-2</option>
                       <option value="4-3-3">4-3-3</option>
+                      <option value="3-4-3">3-4-3</option>
                       <option value="3-5-2">3-5-2</option>
+                      <option value="4-5-1">4-5-1</option>
                       <option value="5-4-1">5-4-1</option>
+                      <option value="4-1-4-1">4-1-4-1</option>
                       <option value="4-2-3-1">4-2-3-1</option>
                     </select>
                   </div>
@@ -218,6 +298,24 @@
                     <span id="btn-pause-icon">⏸️</span> <span id="btn-pause-text">Pausar</span>
                   </button>
                 </div>
+              </div>
+
+              <div class="live-sub-card glass-panel">
+                <div class="live-sub-header">
+                  <h4>Substituições</h4>
+                  <span id="live-sub-count">0/5</span>
+                </div>
+                <div class="live-sub-columns">
+                  <div>
+                    <strong>Tirar</strong>
+                    <div id="live-starters-list" class="live-player-list"></div>
+                  </div>
+                  <div>
+                    <strong>Entrar</strong>
+                    <div id="live-bench-list" class="live-player-list"></div>
+                  </div>
+                </div>
+                <button id="btn-confirm-sub" class="btn btn-secondary btn-wide" disabled>Confirmar troca</button>
               </div>
 
               <!-- Logs/Feed da Transmissão -->

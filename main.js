@@ -3,6 +3,15 @@ import { worldCupGroups } from "./src/worldCupGroups.js";
 import { MatchSimulation } from "./src/simulation.js";
 import { MatchView } from "./src/matchView.js";
 import { getFormationRequirements, getTeamWithAdjustedForces } from "./src/strengthRules.js";
+import { getDefaultTeamTactic } from "./src/teamTactics.js";
+import {
+  applyPostMatchCondition,
+  buildConditionedSquad,
+  createCampaignConditions,
+  getConditionAlerts,
+  isPlayerAvailable,
+  resetYellowsAfterQuarterFinal
+} from "./src/playerCondition.js";
 import {
   TEAM_POTS,
   STAGE_LABELS,
@@ -32,6 +41,7 @@ const ROUND_NAMES = {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+  const screenRules = document.getElementById("screen-rules");
   const screenMenu = document.getElementById("screen-menu");
   const screenSetup = document.getElementById("screen-setup");
   const screenMatch = document.getElementById("screen-match");
@@ -50,10 +60,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const rankingList = document.getElementById("ranking-list");
 
   const btnStartNew = document.getElementById("btn-start-new");
+  const btnRulesContinue = document.getElementById("btn-rules-continue");
   const btnBackMenu = document.getElementById("btn-back-menu");
   const btnEnterPitch = document.getElementById("btn-enter-pitch");
   const btnPlayAgain = document.getElementById("btn-play-again");
   const campaignSetupInfo = document.getElementById("campaign-setup-info");
+  const groupCalendar = document.getElementById("group-calendar");
+  const selectedTeamSummary = document.getElementById("selected-team-summary");
+  const teamPreviewPanel = document.getElementById("team-preview-panel");
+  const teamPreviewTitle = document.getElementById("team-preview-title");
+  const teamPreviewMeta = document.getElementById("team-preview-meta");
+  const previewTitularsList = document.getElementById("preview-titulars-list");
+  const previewReservesList = document.getElementById("preview-reserves-list");
 
   const selectTeamA = document.getElementById("select-team-a");
   const selectTeamB = document.getElementById("select-team-b");
@@ -85,6 +103,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnPauseMatch = document.getElementById("btn-pause-match");
   const btnPauseText = document.getElementById("btn-pause-text");
   const btnPauseIcon = document.getElementById("btn-pause-icon");
+  const liveSubCount = document.getElementById("live-sub-count");
+  const liveStartersList = document.getElementById("live-starters-list");
+  const liveBenchList = document.getElementById("live-bench-list");
+  const btnConfirmSub = document.getElementById("btn-confirm-sub");
 
   const postSubtitle = document.getElementById("post-subtitle");
   const postNameA = document.getElementById("post-name-a");
@@ -115,7 +137,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let authToken = localStorage.getItem("prancheta_token") || "";
   let currentUser = null;
-  let selectedTeamAKey = "brazyl";
+  let selectedTeamAKey = null;
   let selectedTeamBKey = "marrocos";
   let formationAKey = "4-4-2";
   let postureAKey = "equilibrada";
@@ -124,17 +146,23 @@ document.addEventListener("DOMContentLoaded", () => {
   let currentMatchView = null;
   let currentCampaign = null;
   let currentSquadA = { titulars: [], reserves: [], lineup: { GOL: [], DEF: [], MEI: [], ATA: [] } };
+  let liveSubOutId = null;
+  let liveSubInId = null;
+  let liveTeamAConfig = null;
+  let liveTeamBConfig = null;
 
   init();
 
   async function init() {
+    populateTeamSelectors();
     await loadCurrentUser();
     await loadRanking();
     updateAuthUi();
+    syncCoachTeamCards();
   }
 
   function changeScreen(targetScreen) {
-    [screenMenu, screenSetup, screenMatch, screenPost].forEach(screen => screen.classList.remove("active"));
+    [screenRules, screenMenu, screenSetup, screenMatch, screenPost].forEach(screen => screen.classList.remove("active"));
     targetScreen.classList.add("active");
   }
 
@@ -190,8 +218,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const isLogged = Boolean(currentUser);
     authPanel.classList.toggle("hidden", isLogged);
     userPanel.classList.toggle("hidden", !isLogged);
-    btnStartNew.disabled = !isLogged;
-    btnStartNew.textContent = isLogged ? "Iniciar Campanha da Copa" : "Entre para jogar";
+    btnStartNew.disabled = !isLogged || !selectedTeamAKey;
+    if (!isLogged) {
+      btnStartNew.textContent = "Entre para jogar";
+    } else if (!selectedTeamAKey) {
+      btnStartNew.textContent = "Escolha uma seleção";
+    } else {
+      btnStartNew.textContent = "Assumir Seleção";
+    }
     if (isLogged) userGreeting.textContent = `Treinador: ${currentUser.name}`;
   }
 
@@ -273,15 +307,24 @@ document.addEventListener("DOMContentLoaded", () => {
       cardsGrid.className = "coach-team-grid";
 
       playableTeams.forEach(([key, team]) => {
-        const pot = TEAM_POTS[key] || { pot: "-", multiplier: 1 };
+        const pot = TEAM_POTS[key] || { multiplier: 1 };
+        const teamForce = calculateTeamAverageForce(key);
         const card = document.createElement("button");
         card.type = "button";
         card.className = "coach-team-card";
         card.dataset.teamKey = key;
+        card.style.setProperty("--team-primary", team.primaryColor || "#0f172a");
+        card.style.setProperty("--team-secondary", team.secondaryColor || "#00e5ff");
+        card.style.setProperty("--team-text", team.textColor || "#ffffff");
         card.innerHTML = `
+          <span class="coach-team-shine"></span>
           <span class="coach-team-badge">${team.badgeEmoji}</span>
           <span class="coach-team-name">${team.name}</span>
-          <span class="coach-team-real">${team.realName} - Pote ${pot.pot} x${pot.multiplier}</span>
+          <span class="coach-team-real">${team.realName}</span>
+          <span class="coach-team-stats">
+            <span><small>Multiplicador</small><strong>x${pot.multiplier}</strong></span>
+            <span><small>Força do time</small><strong>${teamForce}</strong></span>
+          </span>
         `;
         card.addEventListener("click", () => selectCoachTeam(key));
         cardsGrid.appendChild(card);
@@ -297,30 +340,54 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll(".coach-team-card").forEach(card => {
       card.classList.toggle("active", card.dataset.teamKey === selectedTeamAKey);
     });
+    renderSelectedTeamSummary();
+  }
+
+  function calculateTeamAverageForce(teamKey) {
+    const adjustedTeam = getTeamWithAdjustedForces(teamKey, teamsData[teamKey], TEAM_POTS);
+    const total = adjustedTeam.players.reduce((sum, player) => sum + player.force, 0);
+    return Math.round(total / adjustedTeam.players.length);
   }
 
   function selectCoachTeam(teamKey) {
     selectedTeamAKey = teamKey;
     selectTeamA.value = teamKey;
+    applyDefaultTactic(teamKey);
     currentCampaign = createCampaign(teamKey);
     selectedTeamBKey = currentCampaign.currentMatch.opponentKey;
     selectTeamB.value = selectedTeamBKey;
     autoLineupTeam(selectedTeamAKey, formationAKey);
     renderCampaignSetupInfo();
     syncCoachTeamCards();
+    updateAuthUi();
+  }
+
+  function applyDefaultTactic(teamKey) {
+    const tactic = getDefaultTeamTactic(teamKey);
+    formationAKey = tactic.formation;
+    postureAKey = tactic.posture;
+    selectFormationA.value = formationAKey;
+    syncSetupPostureButtons();
+  }
+
+  function syncSetupPostureButtons() {
+    document.querySelectorAll("#screen-setup .btn-posture").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.posture === postureAKey);
+    });
   }
 
   function createCampaign(teamKey) {
     const stats = createEmptyStats();
     const playerStats = createPlayerStats();
     const results = [];
+    const conditions = createCampaignConditions();
     const playerGroup = getTeamGroup(teamKey);
     const groupSchedule = getGroupSchedule(playerGroup);
 
     worldCupGroups.forEach(group => {
       if (group.group === playerGroup.group) return;
       getGroupSchedule(group).flat().forEach(([homeKey, awayKey]) => {
-        const result = simulateAutoMatch(homeKey, awayKey);
+        const result = simulateAutoMatch(homeKey, awayKey, false, conditions);
         recordMatch(stats, playerStats, result);
         results.push({ ...result, involvesPlayer: false, round: "group" });
       });
@@ -328,6 +395,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const campaign = {
       teamKey,
+      conditions,
       stats,
       playerStats,
       results,
@@ -365,14 +433,133 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const team = teamsData[currentCampaign.teamKey];
     const opponent = teamsData[currentCampaign.currentMatch.opponentKey];
-    const pot = TEAM_POTS[currentCampaign.teamKey] || { pot: "-", multiplier: 1 };
+    const tactic = getDefaultTeamTactic(currentCampaign.teamKey);
+    const alerts = getConditionAlerts(currentCampaign.teamKey, currentCampaign.conditions);
     campaignSetupInfo.innerHTML = `
-      Campanha: <strong>${team.realName}</strong> | Pote ${pot.pot} x${pot.multiplier}<br>
-      Proximo jogo: <strong>${ROUND_NAMES[currentCampaign.currentMatch.round]}</strong> contra ${opponent.badgeEmoji} ${opponent.realName}
+      Seleção assumida: <strong>${team.badgeEmoji} ${team.realName}</strong><br>
+      Próximo jogo: <strong>${ROUND_NAMES[currentCampaign.currentMatch.round]}</strong> contra ${opponent.badgeEmoji} ${opponent.realName}<br>
+      Tática padrão: ${tactic.formation} / ${labelPosture(tactic.posture)}<br>
+      Condição: ${alerts.map(alert => `<strong>${alert}</strong>`).join(" · ")}
     `;
+    renderGroupCalendar();
+  }
+
+  function renderSelectedTeamSummary() {
+    if (!selectedTeamAKey) {
+      selectedTeamSummary.textContent = "Nenhuma seleção escolhida";
+      renderTeamPreview();
+      return;
+    }
+
+    const team = teamsData[selectedTeamAKey];
+    selectedTeamSummary.textContent = `${team.badgeEmoji} ${team.realName}`;
+    renderTeamPreview();
+  }
+
+  function renderTeamPreview() {
+    if (!teamPreviewPanel) return;
+    if (!selectedTeamAKey) {
+      teamPreviewPanel.classList.add("hidden");
+      return;
+    }
+
+    const team = teamsData[selectedTeamAKey];
+    const tactic = getDefaultTeamTactic(selectedTeamAKey);
+    const previewSquad = buildAutoLineup(selectedTeamAKey, tactic.formation, false);
+
+    teamPreviewTitle.textContent = `${team.badgeEmoji} ${team.realName} (${team.name})`;
+    teamPreviewMeta.textContent = `Tática padrão: ${tactic.formation} / ${labelPosture(tactic.posture)}`;
+    renderPreviewPlayerList(previewTitularsList, previewSquad.titulars);
+    renderPreviewPlayerList(previewReservesList, previewSquad.reserves);
+    teamPreviewPanel.classList.remove("hidden");
+  }
+
+  function renderPreviewPlayerList(container, players) {
+    container.innerHTML = "";
+    players.forEach(player => {
+      const row = document.createElement("div");
+      row.className = "preview-player-row";
+      row.innerHTML = `
+        <span class="player-pos-badge ${player.pos}">${player.pos}</span>
+        <span>${player.name}</span>
+        <strong>${player.force}</strong>
+      `;
+      container.appendChild(row);
+    });
+  }
+
+  function labelPosture(posture) {
+    if (posture === "ofensiva") return "Ofensiva";
+    if (posture === "defensiva") return "Defensiva";
+    return "Equilibrada";
+  }
+
+  function renderGroupCalendar() {
+    if (!currentCampaign || !groupCalendar) return;
+
+    const group = getTeamGroup(currentCampaign.teamKey);
+    const schedule = getGroupSchedule(group);
+    groupCalendar.innerHTML = `<h4>Calendário do Grupo ${group.group}</h4>`;
+
+    schedule.forEach((round, roundIndex) => {
+      const roundBlock = document.createElement("div");
+      roundBlock.className = "calendar-round";
+      roundBlock.innerHTML = `<strong>Rodada ${roundIndex + 1}</strong>`;
+
+      round.forEach(([homeKey, awayKey]) => {
+        const home = teamsData[homeKey];
+        const away = teamsData[awayKey];
+        const result = findGroupResult(homeKey, awayKey);
+        const isCurrent = currentCampaign.currentMatch?.round === "group"
+          && currentCampaign.groupRoundIndex === roundIndex
+          && [homeKey, awayKey].includes(currentCampaign.teamKey);
+        const isUserMatch = [homeKey, awayKey].includes(currentCampaign.teamKey);
+        const game = document.createElement("div");
+        game.className = `calendar-game${isCurrent ? " current" : ""}${isUserMatch ? " user-team" : ""}`;
+        game.innerHTML = `
+          <span>${home.badgeEmoji} ${home.realName}</span>
+          <strong>${result ? `${result.homeGoals} x ${result.awayGoals}` : "x"}</strong>
+          <span>${away.realName} ${away.badgeEmoji}</span>
+        `;
+        roundBlock.appendChild(game);
+      });
+
+      groupCalendar.appendChild(roundBlock);
+    });
+  }
+
+  function findGroupResult(homeKey, awayKey) {
+    const direct = currentCampaign.results.find(result => {
+      return result.round === "group" && result.homeKey === homeKey && result.awayKey === awayKey;
+    });
+    if (direct) return direct;
+
+    const reverse = currentCampaign.results.find(result => {
+      return result.round === "group" && result.homeKey === awayKey && result.awayKey === homeKey;
+    });
+    if (!reverse) return null;
+
+    return {
+      ...reverse,
+      homeKey,
+      awayKey,
+      homeGoals: reverse.awayGoals,
+      awayGoals: reverse.homeGoals
+    };
   }
 
   function autoLineupTeam(teamKey, formationName) {
+    const squad = buildAutoLineup(teamKey, formationName);
+    currentSquadA.titulars = squad.titulars;
+    currentSquadA.reserves = squad.reserves;
+    organizeTitularsBySector();
+  }
+
+  function buildAutoLineup(teamKey, formationName, useConditions = true) {
+    if (useConditions && currentCampaign?.conditions) {
+      return buildConditionedSquad(teamKey, formationName, TEAM_POTS, currentCampaign.conditions);
+    }
+
     const rawTeam = teamsData[teamKey];
     const team = JSON.parse(JSON.stringify(getTeamWithAdjustedForces(teamKey, rawTeam, TEAM_POTS, formationName)));
     const requirements = getFormationRequirements(formationName);
@@ -383,14 +570,14 @@ document.addEventListener("DOMContentLoaded", () => {
     const meis = byPos("MEI");
     const atas = byPos("ATA");
 
-    currentSquadA.titulars = [
+    const titulars = [
       ...gols.splice(0, requirements.GOL),
       ...defs.splice(0, requirements.DEF),
       ...meis.splice(0, requirements.MEI),
       ...atas.splice(0, requirements.ATA)
     ];
-    currentSquadA.reserves = [...gols, ...defs, ...meis, ...atas];
-    organizeTitularsBySector();
+    const reserves = [...gols, ...defs, ...meis, ...atas];
+    return { titulars, reserves };
   }
 
   function organizeTitularsBySector() {
@@ -432,20 +619,29 @@ document.addEventListener("DOMContentLoaded", () => {
     countReserves.textContent = currentSquadA.reserves.length;
     currentSquadA.titulars.forEach(player => listTitulars.appendChild(createPlayerCard(player, true)));
     currentSquadA.reserves.forEach(player => listReserves.appendChild(createPlayerCard(player, false)));
+    validateLineup();
   }
 
   function createPlayerCard(player, isTitular) {
     const card = document.createElement("div");
-    card.className = "player-card";
+    const available = !player.condition || isPlayerAvailable(player);
+    card.className = `player-card condition-${player.conditionStatus?.type || "available"}${available ? "" : " unavailable"}`;
     if (selectedTitularId === player.id) card.classList.add("selected-for-swap");
+    const condition = player.condition;
+    const status = player.conditionStatus?.label || "Disponivel";
+    const yellowCards = condition?.yellowCards || 0;
+    const physical = player.physical || { stamina: 75, recovery: 75, injuryRisk: 50 };
+    const forceInfo = player.baseForce ? `${player.baseForce} → ${player.effectiveForce}` : player.force;
     card.innerHTML = `
       <div class="card-left-info">
         <span class="player-pos-badge ${player.pos}">${player.pos}</span>
         <span class="player-card-name">${player.name}</span>
+        <span class="player-card-status">${status} · Energia ${condition?.energy ?? 100}% · RES ${physical.stamina} · REC ${physical.recovery} · Risco ${physical.injuryRisk} · CA ${yellowCards}/2</span>
       </div>
-      <span class="player-card-force">${player.force}</span>
+      <span class="player-card-force">${forceInfo}</span>
     `;
     card.addEventListener("click", () => {
+      if (!available) return;
       if (isTitular) {
         selectedTitularId = selectedTitularId === player.id ? null : player.id;
         renderLineupLists();
@@ -461,15 +657,26 @@ document.addEventListener("DOMContentLoaded", () => {
     const titularIndex = currentSquadA.titulars.findIndex(p => p.id === titularId);
     const reserveIndex = currentSquadA.reserves.findIndex(p => p.id === reserveId);
     if (titularIndex === -1 || reserveIndex === -1) return;
+    if (currentSquadA.reserves[reserveIndex].condition && !isPlayerAvailable(currentSquadA.reserves[reserveIndex])) return;
     const temp = currentSquadA.titulars[titularIndex];
     currentSquadA.titulars[titularIndex] = currentSquadA.reserves[reserveIndex];
     currentSquadA.reserves[reserveIndex] = temp;
     organizeTitularsBySector();
   }
 
+  function validateLineup() {
+    const hasInvalid = currentSquadA.titulars.some(player => player.condition && !isPlayerAvailable(player));
+    const hasEnoughPlayers = currentSquadA.titulars.length === 11;
+    btnEnterPitch.disabled = hasInvalid || !hasEnoughPlayers;
+    btnEnterPitch.textContent = hasInvalid || !hasEnoughPlayers
+      ? "AJUSTE A ESCALAÇÃO"
+      : "ENTRAR EM CAMPO 🏟️";
+  }
+
   function autoEscalaAdversario(teamKey) {
     const oldSquad = JSON.parse(JSON.stringify(currentSquadA));
-    autoLineupTeam(teamKey, ["4-4-2", "4-3-3", "3-5-2", "5-4-1", "4-2-3-1"][Math.floor(Math.random() * 5)]);
+    const tactic = getDefaultTeamTactic(teamKey);
+    autoLineupTeam(teamKey, tactic.formation);
     const team = teamsData[teamKey];
     const config = {
       name: team.name,
@@ -477,10 +684,12 @@ document.addEventListener("DOMContentLoaded", () => {
       primaryColor: team.primaryColor,
       secondaryColor: team.secondaryColor,
       textColor: team.textColor,
-      formation: "4-4-2",
+      teamKey,
+      formation: tactic.formation,
       lineup: currentSquadA.lineup,
       bench: currentSquadA.reserves,
-      posture: ["defensiva", "equilibrada", "ofensiva"][Math.floor(Math.random() * 3)]
+      starters: currentSquadA.titulars,
+      posture: tactic.posture
     };
     currentSquadA = oldSquad;
     renderLineupLists();
@@ -499,12 +708,18 @@ document.addEventListener("DOMContentLoaded", () => {
       primaryColor: dataTeamA.primaryColor,
       secondaryColor: dataTeamA.secondaryColor,
       textColor: dataTeamA.textColor,
+      teamKey: selectedTeamAKey,
       formation: formationAKey,
       lineup: currentSquadA.lineup,
       bench: currentSquadA.reserves,
+      starters: currentSquadA.titulars,
       posture: postureAKey
     };
     const teamBConfig = autoEscalaAdversario(selectedTeamBKey);
+    liveTeamAConfig = teamAConfig;
+    liveTeamBConfig = teamBConfig;
+    liveSubOutId = null;
+    liveSubInId = null;
 
     hudNameA.textContent = teamAConfig.name;
     hudBadgeA.textContent = teamAConfig.badgeEmoji;
@@ -527,7 +742,9 @@ document.addEventListener("DOMContentLoaded", () => {
     currentMatchView.initMatch(teamAConfig.lineup, teamAConfig.formation, teamBConfig.lineup, teamBConfig.formation, teamAConfig, teamBConfig);
     currentMatchView.setSpeed(400);
     currentMatchView.setPaused(false);
-    currentSimulation = new MatchSimulation(teamAConfig, teamBConfig, { speed: 400 });
+    const isKnockoutMatch = currentCampaign.currentMatch.round !== "group";
+    currentSimulation = new MatchSimulation(teamAConfig, teamBConfig, { speed: 400, knockout: isKnockoutMatch });
+    renderLiveSubstitutionPanel();
 
     currentSimulation.start({
       onMinuteChange: minute => hudTimer.textContent = `${String(minute).padStart(2, "0")}'`,
@@ -538,8 +755,22 @@ document.addEventListener("DOMContentLoaded", () => {
         showGolOverlay(player, team === "A" ? teamAConfig : teamBConfig);
       },
       onPossessionChange: possession => currentMatchView.updateBallAndPlayers(possession, "possession"),
-      onShot: (attackingTeam, type) => currentMatchView.updateBallAndPlayers(currentSimulation.possession, type, attackingTeam),
+      onShot: (attackingTeam, type, player) => currentMatchView.updateBallAndPlayers(currentSimulation.possession, type, attackingTeam, player),
       onEvent: appendLogItem,
+      onLineupChange: () => renderLiveSubstitutionPanel(),
+      onBreak: event => {
+        if (currentMatchView) currentMatchView.setPaused(true);
+        btnPauseText.textContent = event.label;
+        btnPauseIcon.textContent = "▶️";
+      },
+      onInjurySubRequired: event => {
+        liveSubOutId = event.player.id;
+        liveSubInId = null;
+        if (currentMatchView) currentMatchView.setPaused(true);
+        btnPauseText.textContent = "Aguardando troca";
+        btnPauseIcon.textContent = "⛑️";
+        renderLiveSubstitutionPanel();
+      },
       onFinish: results => {
         currentMatchView.setPaused(true);
         setTimeout(() => finishCampaignMatch(results, teamAConfig, teamBConfig), 1200);
@@ -557,6 +788,7 @@ document.addEventListener("DOMContentLoaded", () => {
       currentCampaign.penaltyWins++;
     }
 
+    applyManualConditionUpdates(results, teamAConfig, teamBConfig);
     recordMatch(currentCampaign.stats, currentCampaign.playerStats, manualResult);
     currentCampaign.results.push({
       ...manualResult,
@@ -568,6 +800,30 @@ document.addEventListener("DOMContentLoaded", () => {
 
     advanceCampaignAfterMatch(playerWon);
     showPostMatchSummary(results, teamAConfig, teamBConfig, manualResult);
+  }
+
+  function applyManualConditionUpdates(results, teamAConfig, teamBConfig) {
+    const byTeam = team => ({
+      cards: (results.cards || []).filter(card => card.team === team),
+      injuries: (results.injuries || []).filter(injury => injury.team === team),
+      usedSubIds: results.usedSubIds?.[team] || [],
+      managedStarterIds: results.managedStarterIds?.[team] || []
+    });
+
+    applyPostMatchCondition({
+      teamKey: teamAConfig.teamKey,
+      conditions: currentCampaign.conditions,
+      starters: teamAConfig.starters,
+      bench: teamAConfig.bench,
+      ...byTeam("A")
+    });
+    applyPostMatchCondition({
+      teamKey: teamBConfig.teamKey,
+      conditions: currentCampaign.conditions,
+      starters: teamBConfig.starters,
+      bench: teamBConfig.bench,
+      ...byTeam("B")
+    });
   }
 
   function advanceCampaignAfterMatch(playerWon) {
@@ -619,6 +875,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     currentCampaign.roundWinners.push(currentCampaign.teamKey);
     const nextRound = ROUND_ORDER[ROUND_ORDER.indexOf(round) + 1];
+    if (round === "quarterFinal") resetYellowsAfterQuarterFinal(currentCampaign.conditions);
     currentCampaign.currentRoundTeams = currentCampaign.roundWinners;
     prepareKnockoutRound(nextRound);
   }
@@ -627,7 +884,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const round = currentCampaign.groupSchedule[currentCampaign.groupRoundIndex];
     const pair = round.find(([a, b]) => a !== currentCampaign.teamKey && b !== currentCampaign.teamKey);
     if (!pair) return;
-    const result = simulateAutoMatch(pair[0], pair[1]);
+    const result = simulateAutoMatch(pair[0], pair[1], false, currentCampaign.conditions);
     recordMatch(currentCampaign.stats, currentCampaign.playerStats, result);
     currentCampaign.results.push({ ...result, involvesPlayer: false, round: "group" });
   }
@@ -658,7 +915,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   function simulateKnockoutPair(pair) {
     if (!pair[0] || !pair[1]) return;
-    const result = simulateAutoMatch(pair[0], pair[1], true);
+    const result = simulateAutoMatch(pair[0], pair[1], true, currentCampaign.conditions);
     recordMatch(currentCampaign.stats, currentCampaign.playerStats, result);
     currentCampaign.results.push({ ...result, involvesPlayer: false, round: currentCampaign.currentRound });
     currentCampaign.roundWinners.push(result.winnerKey);
@@ -721,8 +978,75 @@ document.addEventListener("DOMContentLoaded", () => {
       postGoalsTimeline.appendChild(item);
     }
 
+    (results.injuries || []).forEach(injury => {
+      const item = document.createElement("div");
+      item.className = "timeline-item";
+      item.innerHTML = `<strong>Lesão:</strong> ${injury.player} (${injury.team === "A" ? teamA.name : teamB.name})`;
+      postGoalsTimeline.appendChild(item);
+    });
+
+    (results.cards || []).forEach(card => {
+      const item = document.createElement("div");
+      item.className = "timeline-item";
+      item.innerHTML = `<strong>${card.card === "red" ? "Vermelho" : "Amarelo"}:</strong> ${card.player} (${card.team === "A" ? teamA.name : teamB.name})`;
+      postGoalsTimeline.appendChild(item);
+    });
+
     renderStats(results.stats);
     renderCampaignScorePanel();
+  }
+
+  function renderLiveSubstitutionPanel() {
+    if (!currentSimulation || !liveStartersList || !liveBenchList) return;
+    const state = currentSimulation.getLiveState();
+    const starters = ["GOL", "DEF", "MEI", "ATA"].flatMap(pos => state.lineupA[pos] || []);
+    const bench = state.benchA || [];
+    const pendingInjury = state.pendingInjury;
+
+    liveSubCount.textContent = state.freeSubstitutionMoment
+      ? `${state.subsMade.A}/${state.maxSubs} · intervalo livre`
+      : `${state.subsMade.A}/${state.maxSubs} · ${state.subOpportunitiesUsed.A}/${state.maxSubOpportunities} momentos`;
+    liveStartersList.innerHTML = "";
+    liveBenchList.innerHTML = "";
+
+    starters.forEach(player => {
+      liveStartersList.appendChild(createLivePlayerButton(player, "out", pendingInjury));
+    });
+    bench.forEach(player => {
+      liveBenchList.appendChild(createLivePlayerButton(player, "in", pendingInjury));
+    });
+
+    btnConfirmSub.disabled = !liveSubOutId
+      || !liveSubInId
+      || state.subsMade.A >= state.maxSubs
+      || !currentSimulation.canUseSubOpportunity("A");
+  }
+
+  function createLivePlayerButton(player, type, pendingInjury = null) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "live-player-option";
+    const selected = type === "out" ? liveSubOutId === player.id : liveSubInId === player.id;
+    if (selected) button.classList.add("active");
+    const lockedOut = type === "out" && pendingInjury && pendingInjury.playerId !== player.id;
+    if (lockedOut) {
+      button.disabled = true;
+      button.classList.add("disabled");
+    }
+    const energy = Math.round(player.matchEnergy ?? 100);
+    const baseForce = player.matchBaseForce || player.baseForce || player.force;
+    const physical = player.physical || { stamina: 75, recovery: 75, injuryRisk: 50 };
+    button.innerHTML = `
+      <span><strong>${player.pos}</strong> ${player.name}</span>
+      <small>${energy}% · ${baseForce}→${player.force} · RES ${physical.stamina}</small>
+    `;
+    button.addEventListener("click", () => {
+      if (lockedOut) return;
+      if (type === "out") liveSubOutId = liveSubOutId === player.id ? null : player.id;
+      if (type === "in") liveSubInId = liveSubInId === player.id ? null : player.id;
+      renderLiveSubstitutionPanel();
+    });
+    return button;
   }
 
   function renderCampaignScorePanel() {
@@ -737,7 +1061,6 @@ document.addEventListener("DOMContentLoaded", () => {
     campaignScorePanel.innerHTML = `
       <h3>Campanha encerrada: ${score.stageLabel}</h3>
       <div class="score-line"><span>Base</span><strong>${score.basePoints}</strong></div>
-      <div class="score-line"><span>Multiplicador</span><strong>x${score.multiplier}</strong></div>
       <div class="score-line"><span>Bonus</span><strong>${score.bonusPoints}</strong></div>
       <div class="score-line"><span>Pontuacao final</span><strong>${score.finalScore}</strong></div>
       ${score.bonusItems.map(item => `<div class="score-line"><span>${item.label}</span><strong>+${item.points}</strong></div>`).join("")}
@@ -777,6 +1100,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }, 2200);
   }
 
+  btnRulesContinue.addEventListener("click", () => changeScreen(screenMenu));
   btnLogin.addEventListener("click", () => submitAuth("login"));
   btnRegister.addEventListener("click", () => submitAuth("register"));
   btnLogout.addEventListener("click", () => {
@@ -788,10 +1112,14 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   btnStartNew.addEventListener("click", () => {
-    if (!currentUser) return;
-    populateTeamSelectors();
-    selectCoachTeam(selectedTeamAKey);
+    if (!currentUser || !selectedTeamAKey) return;
+    currentCampaign = createCampaign(selectedTeamAKey);
+    selectedTeamBKey = currentCampaign.currentMatch.opponentKey;
+    selectTeamB.value = selectedTeamBKey;
+    applyDefaultTactic(selectedTeamAKey);
+    autoLineupTeam(selectedTeamAKey, formationAKey);
     selectTeamB.disabled = true;
+    renderCampaignSetupInfo();
     changeScreen(screenSetup);
   });
 
@@ -842,6 +1170,30 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
+  btnConfirmSub.addEventListener("click", () => {
+    if (!currentSimulation || !liveSubOutId || !liveSubInId) return;
+    const result = currentSimulation.substitutePlayer("A", liveSubOutId, liveSubInId);
+    if (!result.ok) {
+      currentSimulation.addLog("warning", result.message);
+      return;
+    }
+
+    const state = currentSimulation.getLiveState();
+    liveTeamAConfig.lineup = state.lineupA;
+    liveTeamAConfig.bench = state.benchA;
+    currentMatchView.initMatch(state.lineupA, liveTeamAConfig.formation, state.lineupB, liveTeamBConfig.formation, liveTeamAConfig, liveTeamBConfig);
+    currentMatchView.setSpeed(currentSimulation.speed);
+    const wasPaused = !currentSimulation.isPlaying;
+    currentMatchView.setPaused(wasPaused);
+    if (wasPaused && !state.pendingInjury && btnPauseText.textContent === "Aguardando troca") {
+      btnPauseText.textContent = "Retomar";
+      btnPauseIcon.textContent = "▶️";
+    }
+    liveSubOutId = null;
+    liveSubInId = null;
+    renderLiveSubstitutionPanel();
+  });
+
   btnPauseMatch.addEventListener("click", () => {
     if (!currentSimulation) return;
     if (currentSimulation.isPlaying) {
@@ -874,6 +1226,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     selectedTeamBKey = currentCampaign.currentMatch.opponentKey;
     selectTeamB.value = selectedTeamBKey;
+    autoLineupTeam(selectedTeamAKey, formationAKey);
     renderCampaignSetupInfo();
     changeScreen(screenSetup);
   });

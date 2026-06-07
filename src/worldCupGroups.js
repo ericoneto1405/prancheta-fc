@@ -2,6 +2,11 @@ export const worldCupGroups = [
   {
     group: "A",
     teams: ["México", "África do Sul", "Coreia do Sul", "Tchéquia"],
+    rounds: [
+      [["México", "África do Sul"], ["Coreia do Sul", "Tchéquia"]],
+      [["Tchéquia", "África do Sul"], ["México", "Coreia do Sul"]],
+      [["África do Sul", "Coreia do Sul"], ["Tchéquia", "México"]]
+    ],
     caricatureNames: {
       "México": "Astecas",
       "África do Sul": "Vuvuzelas",
@@ -11,7 +16,12 @@ export const worldCupGroups = [
   },
   {
     group: "B",
-    teams: ["Canadá", "Bósnia e Herzegovina", "Catar", "Suíça"],
+    teams: ["Canadá", "Suíça", "Catar", "Bósnia e Herzegovina"],
+    rounds: [
+      [["Canadá", "Suíça"], ["Catar", "Bósnia e Herzegovina"]],
+      [["Bósnia e Herzegovina", "Suíça"], ["Canadá", "Catar"]],
+      [["Suíça", "Catar"], ["Bósnia e Herzegovina", "Canadá"]]
+    ],
     caricatureNames: {
       "Canadá": "Folha Vermelha",
       "Bósnia e Herzegovina": "Dragões dos Bálcãs",
@@ -22,6 +32,11 @@ export const worldCupGroups = [
   {
     group: "C",
     teams: ["Brasil", "Marrocos", "Haiti", "Escócia"],
+    rounds: [
+      [["Brasil", "Marrocos"], ["Haiti", "Escócia"]],
+      [["Escócia", "Marrocos"], ["Brasil", "Haiti"]],
+      [["Marrocos", "Haiti"], ["Escócia", "Brasil"]]
+    ],
     caricatureNames: {
       "Brasil": "Canarinho",
       "Marrocos": "Arroz Marroquino",
@@ -31,7 +46,12 @@ export const worldCupGroups = [
   },
   {
     group: "D",
-    teams: ["Estados Unidos", "Paraguai", "Turquia", "Austrália"],
+    teams: ["Estados Unidos", "Paraguai", "Austrália", "Turquia"],
+    rounds: [
+      [["Estados Unidos", "Paraguai"], ["Austrália", "Turquia"]],
+      [["Turquia", "Paraguai"], ["Estados Unidos", "Austrália"]],
+      [["Paraguai", "Austrália"], ["Turquia", "Estados Unidos"]]
+    ],
     caricatureNames: {
       "Estados Unidos": "EUA Showball",
       "Paraguai": "Paraguai Guarani",
@@ -42,6 +62,11 @@ export const worldCupGroups = [
   {
     group: "E",
     teams: ["Alemanha", "Curaçao", "Costa do Marfim", "Equador"],
+    rounds: [
+      [["Alemanha", "Curaçao"], ["Costa do Marfim", "Equador"]],
+      [["Equador", "Curaçao"], ["Alemanha", "Costa do Marfim"]],
+      [["Curaçao", "Costa do Marfim"], ["Equador", "Alemanha"]]
+    ],
     caricatureNames: {
       "Alemanha": "Pastores",
       "Curaçao": "Azulão Caribenho",
@@ -51,7 +76,12 @@ export const worldCupGroups = [
   },
   {
     group: "F",
-    teams: ["Países Baixos", "Japão", "Suécia", "Tunísia"],
+    teams: ["Países Baixos", "Japão", "Tunísia", "Suécia"],
+    rounds: [
+      [["Países Baixos", "Japão"], ["Tunísia", "Suécia"]],
+      [["Suécia", "Japão"], ["Países Baixos", "Tunísia"]],
+      [["Japão", "Tunísia"], ["Suécia", "Países Baixos"]]
+    ],
     caricatureNames: {
       "Países Baixos": "Laranja Mecânica",
       "Japão": "Samurais",
@@ -62,6 +92,11 @@ export const worldCupGroups = [
   {
     group: "G",
     teams: ["Bélgica", "Egito", "Irã", "Nova Zelândia"],
+    rounds: [
+      [["Bélgica", "Egito"], ["Irã", "Nova Zelândia"]],
+      [["Nova Zelândia", "Egito"], ["Bélgica", "Irã"]],
+      [["Egito", "Irã"], ["Nova Zelândia", "Bélgica"]]
+    ],
     caricatureNames: {
       "Bélgica": "Tomorrowland",
       "Egito": "Faraós",
@@ -72,6 +107,11 @@ export const worldCupGroups = [
   {
     group: "H",
     teams: ["Espanha", "Cabo Verde", "Arábia Saudita", "Uruguai"],
+    rounds: [
+      [["Espanha", "Cabo Verde"], ["Arábia Saudita", "Uruguai"]],
+      [["Uruguai", "Cabo Verde"], ["Espanha", "Arábia Saudita"]],
+      [["Cabo Verde", "Arábia Saudita"], ["Uruguai", "Espanha"]]
+    ],
     caricatureNames: {
       "Espanha": "La Fúria",
       "Cabo Verde": "Tubarões Azuis",
@@ -81,7 +121,12 @@ export const worldCupGroups = [
   },
   {
     group: "I",
-    teams: ["França", "Senegal", "Iraque", "Noruega"],
+    teams: ["França", "Senegal", "Noruega", "Iraque"],
+    rounds: [
+      [["França", "Senegal"], ["Noruega", "Iraque"]],
+      [["Iraque", "Senegal"], ["França", "Noruega"]],
+      [["Senegal", "Noruega"], ["Iraque", "França"]]
+    ],
     caricatureNames: {
       "França": "Eiffel",
       "Senegal": "Leões de Dakar",
@@ -92,6 +137,11 @@ export const worldCupGroups = [
   {
     group: "J",
     teams: ["Argentina", "Argélia", "Áustria", "Jordânia"],
+    rounds: [
+      [["Argentina", "Argélia"], ["Áustria", "Jordânia"]],
+      [["Jordânia", "Argélia"], ["Argentina", "Áustria"]],
+      [["Argélia", "Áustria"], ["Jordânia", "Argentina"]]
+    ],
     caricatureNames: {
       "Argentina": "Maradona",
       "Argélia": "Raposas do Deserto",
@@ -101,7 +151,12 @@ export const worldCupGroups = [
   },
   {
     group: "K",
-    teams: ["Portugal", "República Democrática do Congo", "Uzbequistão", "Colômbia"],
+    teams: ["Portugal", "Uzbequistão", "Colômbia", "República Democrática do Congo"],
+    rounds: [
+      [["Portugal", "Uzbequistão"], ["Colômbia", "República Democrática do Congo"]],
+      [["República Democrática do Congo", "Uzbequistão"], ["Portugal", "Colômbia"]],
+      [["Uzbequistão", "Colômbia"], ["República Democrática do Congo", "Portugal"]]
+    ],
     caricatureNames: {
       "Portugal": "Bacalhau do Porto",
       "República Democrática do Congo": "Congo",
@@ -112,6 +167,11 @@ export const worldCupGroups = [
   {
     group: "L",
     teams: ["Inglaterra", "Croácia", "Gana", "Panamá"],
+    rounds: [
+      [["Inglaterra", "Croácia"], ["Gana", "Panamá"]],
+      [["Panamá", "Croácia"], ["Inglaterra", "Gana"]],
+      [["Croácia", "Gana"], ["Panamá", "Inglaterra"]]
+    ],
     caricatureNames: {
       "Inglaterra": "Chá das Cinco",
       "Croácia": "Xadrez do Adriático",

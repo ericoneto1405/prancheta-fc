@@ -1,6 +1,12 @@
 import { teamsData } from "./teamsData.js";
 import { worldCupGroups } from "./worldCupGroups.js";
 import { getTeamWithAdjustedForces } from "./strengthRules.js";
+import { getDefaultTeamTactic } from "./teamTactics.js";
+import {
+  applyPostMatchCondition,
+  buildConditionedSquad,
+  generateAutoConditionEvents
+} from "./playerCondition.js";
 
 export const TEAM_POTS = {
   argentyna: { pot: "A", multiplier: 1.0 },
@@ -103,6 +109,15 @@ export function createPlayerStats() {
 }
 
 export function getGroupSchedule(groupData) {
+  if (groupData.rounds) {
+    return groupData.rounds.map(round => {
+      return round.map(([homeName, awayName]) => [
+        getTeamKeyByRealName(homeName),
+        getTeamKeyByRealName(awayName)
+      ]);
+    });
+  }
+
   const keys = groupData.teams.map(getTeamKeyByRealName).filter(Boolean);
   return GROUP_ROUNDS.map(round => round.map(([a, b]) => [keys[a], keys[b]]));
 }
@@ -167,19 +182,40 @@ export function getQualifiedTeams(stats) {
   return sortTeams(qualified, stats).slice(0, 32);
 }
 
-export function simulateAutoMatch(homeKey, awayKey, knockout = false) {
-  const homeForce = averageTeamForce(homeKey);
-  const awayForce = averageTeamForce(awayKey);
+export function simulateAutoMatch(homeKey, awayKey, knockout = false, conditions = null) {
+  const homeSquad = conditions ? buildConditionedSquad(homeKey, getDefaultTeamTactic(homeKey).formation, TEAM_POTS, conditions) : null;
+  const awaySquad = conditions ? buildConditionedSquad(awayKey, getDefaultTeamTactic(awayKey).formation, TEAM_POTS, conditions) : null;
+  const homeForce = homeSquad ? averageSquadForce(homeSquad) : averageTeamForce(homeKey);
+  const awayForce = awaySquad ? averageSquadForce(awaySquad) : averageTeamForce(awayKey);
   let homeGoals = weightedGoals(homeForce, awayForce);
   let awayGoals = weightedGoals(awayForce, homeForce);
   let decidedByPenalties = false;
   let winnerKey = null;
+  const homeEvents = homeSquad ? generateAutoConditionEvents(homeKey, homeSquad, conditions) : emptyConditionEvents();
+  const awayEvents = awaySquad ? generateAutoConditionEvents(awayKey, awaySquad, conditions) : emptyConditionEvents();
 
   if (knockout && homeGoals === awayGoals) {
     decidedByPenalties = Math.random() < 0.55;
     winnerKey = Math.random() < homeForce / (homeForce + awayForce) ? homeKey : awayKey;
   } else {
     winnerKey = homeGoals >= awayGoals ? homeKey : awayKey;
+  }
+
+  if (conditions) {
+    applyPostMatchCondition({
+      teamKey: homeKey,
+      conditions,
+      starters: homeSquad.titulars,
+      bench: homeSquad.reserves,
+      ...homeEvents
+    });
+    applyPostMatchCondition({
+      teamKey: awayKey,
+      conditions,
+      starters: awaySquad.titulars,
+      bench: awaySquad.reserves,
+      ...awayEvents
+    });
   }
 
   return {
@@ -189,7 +225,9 @@ export function simulateAutoMatch(homeKey, awayKey, knockout = false) {
     awayGoals,
     winnerKey,
     decidedByPenalties,
-    goals: createGoalEvents(homeKey, homeGoals).concat(createGoalEvents(awayKey, awayGoals))
+    goals: createGoalEvents(homeKey, homeGoals, homeSquad).concat(createGoalEvents(awayKey, awayGoals, awaySquad)),
+    cards: homeEvents.cards.concat(awayEvents.cards),
+    injuries: homeEvents.injuries.concat(awayEvents.injuries)
   };
 }
 
@@ -200,15 +238,22 @@ function averageTeamForce(teamKey) {
   return total / Math.max(players.length, 1);
 }
 
+function averageSquadForce(squad) {
+  const players = squad.titulars.length ? squad.titulars : squad.players;
+  const total = players.reduce((sum, player) => sum + player.force, 0);
+  return total / Math.max(players.length, 1);
+}
+
 function weightedGoals(attackForce, defenseForce) {
   const base = 0.55 + (attackForce / Math.max(defenseForce, 1)) * 0.85;
   const roll = Math.random() * base + Math.random() * 1.5;
   return Math.max(0, Math.min(6, Math.floor(roll)));
 }
 
-function createGoalEvents(teamKey, count) {
-  const team = getTeamWithAdjustedForces(teamKey, teamsData[teamKey], TEAM_POTS);
-  const players = team.players.filter(player => player.pos !== "GOL");
+function createGoalEvents(teamKey, count, squad = null) {
+  const team = squad || getTeamWithAdjustedForces(teamKey, teamsData[teamKey], TEAM_POTS);
+  const basePlayers = squad ? squad.titulars : team.players;
+  const players = basePlayers.filter(player => player.pos !== "GOL");
   const attackers = players.filter(player => player.pos === "ATA");
   const creators = players.filter(player => player.pos === "MEI" || player.pos === "ATA");
   const events = [];
@@ -222,6 +267,10 @@ function createGoalEvents(teamKey, count) {
   }
 
   return events;
+}
+
+function emptyConditionEvents() {
+  return { cards: [], injuries: [], usedSubIds: [] };
 }
 
 export function createManualResult(homeKey, awayKey, results, knockout = false) {
@@ -247,6 +296,14 @@ export function createManualResult(homeKey, awayKey, results, knockout = false) 
       teamKey: goal.team === "A" ? homeKey : awayKey,
       player: goal.player,
       assist: goal.assist || null
+    })),
+    cards: (results.cards || []).map(card => ({
+      ...card,
+      teamKey: card.team === "A" ? homeKey : awayKey
+    })),
+    injuries: (results.injuries || []).map(injury => ({
+      ...injury,
+      teamKey: injury.team === "A" ? homeKey : awayKey
     }))
   };
 }

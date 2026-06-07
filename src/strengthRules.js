@@ -54,8 +54,11 @@ const SUPERSTARS = {
 const FORMATION_REQUIREMENTS = {
   "4-4-2": { GOL: 1, DEF: 4, MEI: 4, ATA: 2 },
   "4-3-3": { GOL: 1, DEF: 4, MEI: 3, ATA: 3 },
+  "3-4-3": { GOL: 1, DEF: 3, MEI: 4, ATA: 3 },
   "3-5-2": { GOL: 1, DEF: 3, MEI: 5, ATA: 2 },
+  "4-5-1": { GOL: 1, DEF: 4, MEI: 5, ATA: 1 },
   "5-4-1": { GOL: 1, DEF: 5, MEI: 4, ATA: 1 },
+  "4-1-4-1": { GOL: 1, DEF: 4, MEI: 5, ATA: 1 },
   "4-2-3-1": { GOL: 1, DEF: 4, MEI: 5, ATA: 1 }
 };
 

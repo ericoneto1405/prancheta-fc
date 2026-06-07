@@ -73,6 +73,26 @@ export const formations = {
       { role: "ATA", x: 65, y: 46, label: "ATA" }
     ]
   },
+  "3-4-3": {
+    name: "3-4-3",
+    reqGOL: 1,
+    reqDEF: 3,
+    reqMEI: 4,
+    reqATA: 3,
+    positions: [
+      { role: "GOL", x: 50, y: 92, label: "GOL" },
+      { role: "DEF", x: 25, y: 82, label: "ZAD" },
+      { role: "DEF", x: 50, y: 84, label: "ZC" },
+      { role: "DEF", x: 75, y: 82, label: "ZAE" },
+      { role: "MEI", x: 15, y: 66, label: "ALD" },
+      { role: "MEI", x: 40, y: 68, label: "VOL" },
+      { role: "MEI", x: 60, y: 68, label: "MC" },
+      { role: "MEI", x: 85, y: 66, label: "ALE" },
+      { role: "ATA", x: 22, y: 46, label: "PD" },
+      { role: "ATA", x: 50, y: 44, label: "CA" },
+      { role: "ATA", x: 78, y: 46, label: "PE" }
+    ]
+  },
   "5-4-1": {
     name: "5-4-1",
     reqGOL: 1,
@@ -118,6 +138,47 @@ export const formations = {
       { role: "MEI", x: 80, y: 58, label: "ME" },
       // Atacante
       { role: "ATA", x: 50, y: 44, label: "CA" }
+    ]
+  }
+  ,
+  "4-5-1": {
+    name: "4-5-1",
+    reqGOL: 1,
+    reqDEF: 4,
+    reqMEI: 5,
+    reqATA: 1,
+    positions: [
+      { role: "GOL", x: 50, y: 92, label: "GOL" },
+      { role: "DEF", x: 15, y: 80, label: "LD" },
+      { role: "DEF", x: 38, y: 82, label: "ZAD" },
+      { role: "DEF", x: 62, y: 82, label: "ZAE" },
+      { role: "DEF", x: 85, y: 80, label: "LE" },
+      { role: "MEI", x: 15, y: 64, label: "MD" },
+      { role: "MEI", x: 35, y: 68, label: "VOL" },
+      { role: "MEI", x: 50, y: 62, label: "MC" },
+      { role: "MEI", x: 65, y: 68, label: "MC" },
+      { role: "MEI", x: 85, y: 64, label: "ME" },
+      { role: "ATA", x: 50, y: 45, label: "CA" }
+    ]
+  },
+  "4-1-4-1": {
+    name: "4-1-4-1",
+    reqGOL: 1,
+    reqDEF: 4,
+    reqMEI: 5,
+    reqATA: 1,
+    positions: [
+      { role: "GOL", x: 50, y: 92, label: "GOL" },
+      { role: "DEF", x: 15, y: 80, label: "LD" },
+      { role: "DEF", x: 38, y: 82, label: "ZAD" },
+      { role: "DEF", x: 62, y: 82, label: "ZAE" },
+      { role: "DEF", x: 85, y: 80, label: "LE" },
+      { role: "MEI", x: 50, y: 72, label: "VOL" },
+      { role: "MEI", x: 18, y: 61, label: "MD" },
+      { role: "MEI", x: 40, y: 63, label: "MC" },
+      { role: "MEI", x: 60, y: 63, label: "MC" },
+      { role: "MEI", x: 82, y: 61, label: "ME" },
+      { role: "ATA", x: 50, y: 45, label: "CA" }
     ]
   }
 };

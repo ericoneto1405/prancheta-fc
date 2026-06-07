@@ -1,19 +1,30 @@
+import { getInjuryRiskMultiplier, getMinuteDrain, getPlayerPhysicalProfile, getRecoveryAmount } from "./physicalRules.js";
+
 // Motor de Simulação Matemática de Jogo estilo Elifoot 98
 export class MatchSimulation {
   constructor(teamA, teamB, config = {}) {
     this.teamA = teamA; // Time A (Normalmente o jogador)
     this.teamB = teamB; // Time B (Adversário)
     this.speed = config.speed || 400; // Milissegundos por minuto de jogo
+    this.knockout = Boolean(config.knockout);
     
     // Estado do Jogo
     this.minute = 0;
     this.scoreA = 0;
     this.scoreB = 0;
     this.goalsLog = []; // { time, player, minute }
+    this.cardsLog = [];
+    this.injuriesLog = [];
+    this.usedSubIds = { A: [], B: [] };
+    this.managedStarterIds = { A: [], B: [] };
     this.eventsLog = []; // { type, text, minute, severity: 'info'|'warning'|'goal'|'card' }
     this.isPlaying = false;
     this.possession = 'neutral'; // 'A' | 'B' | 'neutral'
     this.intervalId = null;
+    this.halftimeTaken = false;
+    this.inExtraTime = false;
+    this.extraHalftimeTaken = false;
+    this.pendingInjury = null;
     
     // Titulares e reservas iniciais
     this.lineupA = { ...teamA.lineup }; // Contém { GOL: [...], DEF: [...], MEI: [...], ATA: [...] }
@@ -21,9 +32,16 @@ export class MatchSimulation {
     
     this.benchA = [...teamA.bench]; // Lista de jogadores reservas
     this.benchB = [...teamB.bench];
+    this.maxSubs = 5;
+    this.extraTimeMaxSubs = 6;
+    this.maxSubOpportunities = 3;
+    this.extraTimeMaxSubOpportunities = 4;
+    this.subsMade = { A: 0, B: 0 };
+    this.subOpportunityMoments = { A: new Set(), B: new Set() };
     
     this.postureA = teamA.posture || 'equilibrada'; // 'defensiva' | 'equilibrada' | 'ofensiva'
     this.postureB = teamB.posture || 'equilibrada';
+    this.prepareMatchPlayers();
     
     // Jogadores com cartão amarelo ou vermelho
     this.cards = {
@@ -38,10 +56,21 @@ export class MatchSimulation {
       onEvent: () => {},
       onShot: () => {},
       onPossessionChange: () => {},
+      onLineupChange: () => {},
+      onBreak: () => {},
+      onInjurySubRequired: () => {},
       onFinish: () => {}
     };
 
     this.calculateSectorForces();
+  }
+
+  prepareMatchPlayers() {
+    [...this.getAllLineupPlayers('A'), ...this.benchA, ...this.getAllLineupPlayers('B'), ...this.benchB].forEach(player => {
+      if (player.matchBaseForce == null) player.matchBaseForce = player.force;
+      if (player.matchEnergy == null) player.matchEnergy = 100;
+      if (!player.physical) player.physical = getPlayerPhysicalProfile(player);
+    });
   }
 
   // Calcula a força média de cada setor (Defesa, Meio, Ataque)
@@ -89,6 +118,9 @@ export class MatchSimulation {
     this.minute = 0;
     this.scoreA = 0;
     this.scoreB = 0;
+    this.halftimeTaken = false;
+    this.inExtraTime = false;
+    this.extraHalftimeTaken = false;
     
     this.addLog('info', `Apita o árbitro! Começa a partida entre ${this.teamA.badgeEmoji} ${this.teamA.name} e ${this.teamB.badgeEmoji} ${this.teamB.name}!`);
     
@@ -99,12 +131,18 @@ export class MatchSimulation {
 
   // Avanço de 1 minuto no jogo
   tick() {
-    if (this.minute >= 90) {
+    if (this.shouldFinishMatch()) {
       this.finish();
       return;
     }
 
+    if (this.shouldStartExtraTime()) {
+      this.startExtraTime();
+      return;
+    }
+
     this.minute++;
+    this.applyMinuteFatigue();
     this.callbacks.onMinuteChange(this.minute);
 
     // 1. Decidir posse de bola baseada na força do meio-campo
@@ -120,10 +158,96 @@ export class MatchSimulation {
         this.simulateFoul();
       }
       // Pequena chance de contusões
-      if (Math.random() < 0.006) {
+      if (Math.random() < this.getInjuryChance()) {
         this.simulateInjury();
       }
     }
+
+    if (this.minute === 45 && !this.halftimeTaken) {
+      this.takeHalftime();
+    }
+    if (this.minute === 105 && this.inExtraTime && !this.extraHalftimeTaken) {
+      this.takeExtraTimeHalftime();
+    }
+  }
+
+  shouldFinishMatch() {
+    if (this.inExtraTime) return this.minute >= 120;
+    return this.minute >= 90 && (!this.knockout || this.scoreA !== this.scoreB);
+  }
+
+  shouldStartExtraTime() {
+    return this.knockout && !this.inExtraTime && this.minute >= 90 && this.scoreA === this.scoreB;
+  }
+
+  takeHalftime() {
+    this.halftimeTaken = true;
+    this.recoverLineups(5);
+    this.pauseForBreak('Intervalo. Ajuste postura e substituições antes do 2º tempo.', 'Iniciar 2º tempo');
+  }
+
+  startExtraTime() {
+    this.inExtraTime = true;
+    this.recoverLineups(4);
+    this.pauseForBreak(`Fim do tempo normal: ${this.scoreA}x${this.scoreB}. Como é mata-mata, teremos prorrogação até 120'.`, 'Iniciar prorrogação');
+  }
+
+  takeExtraTimeHalftime() {
+    this.extraHalftimeTaken = true;
+    this.recoverLineups(3);
+    this.pauseForBreak('Intervalo da prorrogação. Últimos ajustes antes dos 15 minutos finais.', 'Iniciar 2º tempo da prorrogação');
+  }
+
+  pauseForBreak(message, actionLabel) {
+    clearInterval(this.intervalId);
+    this.isPlaying = false;
+    this.calculateSectorForces();
+    this.addLog('info', message);
+    this.callbacks.onLineupChange(this.getLiveState());
+    this.callbacks.onBreak({ label: actionLabel, minute: this.minute });
+  }
+
+  recoverLineups(amount) {
+    [...this.getAllLineupPlayers('A'), ...this.getAllLineupPlayers('B')].forEach(player => {
+      const recovery = getRecoveryAmount(player.physical || getPlayerPhysicalProfile(player), amount);
+      player.matchEnergy = Math.min(100, Math.round(((player.matchEnergy ?? 100) + recovery) * 10) / 10);
+      player.force = this.calculateLiveForce(player);
+    });
+  }
+
+  applyMinuteFatigue() {
+    this.drainTeamEnergy('A', this.postureA);
+    this.drainTeamEnergy('B', this.postureB);
+    this.calculateSectorForces();
+    this.callbacks.onLineupChange(this.getLiveState());
+  }
+
+  drainTeamEnergy(team, posture) {
+    const baseDrain = posture === 'ofensiva' ? 0.62 : posture === 'defensiva' ? 0.36 : 0.48;
+    this.getAllLineupPlayers(team).forEach(player => {
+      const drain = getMinuteDrain(player.physical || getPlayerPhysicalProfile(player), baseDrain);
+      player.matchEnergy = Math.max(0, Math.round((player.matchEnergy - drain) * 10) / 10);
+      player.force = this.calculateLiveForce(player);
+    });
+  }
+
+  calculateLiveForce(player) {
+    const energy = player.matchEnergy ?? 100;
+    let multiplier = 0.65;
+    if (energy >= 75) multiplier = 1;
+    else if (energy >= 60) multiplier = 0.94;
+    else if (energy >= 45) multiplier = 0.86;
+    else if (energy >= 30) multiplier = 0.76;
+    return Math.max(30, Math.round((player.matchBaseForce || player.force) * multiplier));
+  }
+
+  getInjuryChance() {
+    const players = [...this.getAllLineupPlayers('A'), ...this.getAllLineupPlayers('B')];
+    const risk = players.reduce((sum, player) => {
+      const energyRisk = (100 - (player.matchEnergy ?? 100)) / 100;
+      return sum + energyRisk * getInjuryRiskMultiplier(player.physical || getPlayerPhysicalProfile(player));
+    }, 0);
+    return 0.003 + risk * 0.0018;
   }
 
   decidePossession() {
@@ -155,7 +279,7 @@ export class MatchSimulation {
     const playerAtt = attackers[Math.floor(Math.random() * attackers.length)];
 
     // Evento visual de início de ataque (a bola vai se mover rápido para o gol)
-    this.callbacks.onShot(attackingTeam, 'build-up');
+    this.callbacks.onShot(attackingTeam, 'build-up', playerAtt);
 
     // 1. Tentar passar pela defesa
     const totalDef = forceAtt + forceDef;
@@ -164,7 +288,7 @@ export class MatchSimulation {
     setTimeout(() => {
       if (Math.random() < passProb) {
         // Passou da defesa! Vai chutar a gol
-        this.callbacks.onShot(attackingTeam, 'shot');
+        this.callbacks.onShot(attackingTeam, 'shot', playerAtt);
         
         // 2. Chute contra o Goleiro
         const totalGk = (forceAtt * 0.45) + (forceGK * 0.55);
@@ -184,7 +308,7 @@ export class MatchSimulation {
             } else {
               this.addLog('info', `${this.minute}' - Para fora! ${playerAtt.name} limpa a marcação, chuta cruzado, mas a bola passa raspando a trave de ${teamDefName}.`);
             }
-            this.callbacks.onShot(attackingTeam, 'miss');
+            this.callbacks.onShot(attackingTeam, 'miss', playerAtt);
           }
         }, 800);
 
@@ -193,7 +317,7 @@ export class MatchSimulation {
         const defenders = defendingTeam === 'A' ? this.lineupA.DEF : this.lineupB.DEF;
         const defName = defenders.length > 0 ? defenders[Math.floor(Math.random() * defenders.length)].name : "a zaga";
         this.addLog('info', `${this.minute}' - Boa roubada! ${teamAttName} avança com perigo, mas o zagueiro ${defName} desarma a jogada na hora certa.`);
-        this.callbacks.onShot(attackingTeam, 'tackle');
+        this.callbacks.onShot(attackingTeam, 'tackle', playerAtt);
       }
     }, 600);
   }
@@ -250,15 +374,18 @@ export class MatchSimulation {
         // Segundo amarelo -> Vermelho
         this.cards.yellows.delete(player.id);
         this.cards.reds.add(player.id);
+        this.cardsLog.push({ team: defendingTeam, playerId: player.id, player: player.name, card: 'red', minute: this.minute });
         this.removePlayerFromLineup(defendingTeam, player);
         this.addLog('card', `${this.minute}' - CARTÃO VERMELHO! ${player.name} (${teamName}) faz falta violenta, leva o segundo amarelo e está EXPULSO de campo!`);
       } else {
         this.cards.yellows.add(player.id);
+        this.cardsLog.push({ team: defendingTeam, playerId: player.id, player: player.name, card: 'yellow', minute: this.minute });
         this.addLog('card', `${this.minute}' - Cartão Amarelo! Falta dura de ${player.name} (${teamName}) para travar o contra-ataque de ${opponentName}.`);
       }
     } else if (rand < 0.68) {
       // Vermelho Direto
       this.cards.reds.add(player.id);
+      this.cardsLog.push({ team: defendingTeam, playerId: player.id, player: player.name, card: 'red', minute: this.minute });
       this.removePlayerFromLineup(defendingTeam, player);
       this.addLog('card', `${this.minute}' - CARTÃO VERMELHO DIRETO! Entrada criminosa de ${player.name} (${teamName})! O juiz não pensa duas vezes e o manda para o chuveiro!`);
     } else {
@@ -278,9 +405,24 @@ export class MatchSimulation {
     const sectorPlayers = lineup[activeSector];
 
     if (!sectorPlayers || sectorPlayers.length === 0) return;
-    const injuredPlayer = sectorPlayers[Math.floor(Math.random() * sectorPlayers.length)];
+    const riskPool = [...sectorPlayers].sort((a, b) => {
+      const riskA = (100 - (a.matchEnergy ?? 100)) * getInjuryRiskMultiplier(a.physical || getPlayerPhysicalProfile(a));
+      const riskB = (100 - (b.matchEnergy ?? 100)) * getInjuryRiskMultiplier(b.physical || getPlayerPhysicalProfile(b));
+      return riskB - riskA;
+    });
+    const injuredPlayer = riskPool[Math.floor(Math.random() * Math.min(3, riskPool.length))];
+    this.injuriesLog.push({ team, playerId: injuredPlayer.id, player: injuredPlayer.name, minute: this.minute });
 
     this.addLog('warning', `${this.minute}' - JOGO PARADO! ${injuredPlayer.name} (${teamName}) cai no gramado sentindo fortes dores e pede substituição imediata!`);
+
+    if (team === 'A') {
+      this.pendingInjury = { team, playerId: injuredPlayer.id, sector: activeSector };
+      clearInterval(this.intervalId);
+      this.isPlaying = false;
+      this.callbacks.onLineupChange(this.getLiveState());
+      this.callbacks.onInjurySubRequired({ player: injuredPlayer, sector: activeSector, minute: this.minute });
+      return;
+    }
 
     // Tentar substituir
     // Procura reserva na mesma posição
@@ -302,6 +444,7 @@ export class MatchSimulation {
       const idx = sectorPlayers.indexOf(injuredPlayer);
       if (idx !== -1) {
         sectorPlayers[idx] = sub;
+        this.usedSubIds[team].push(sub.id);
         
         let improvisedWarning = "";
         if (sub.pos !== activeSector) {
@@ -312,6 +455,7 @@ export class MatchSimulation {
         
         this.addLog('info', `${this.minute}' - Substituição no ${teamName}: Sai ${injuredPlayer.name} (Machucado) e entra ${sub.name} [Força: ${sub.force}]${improvisedWarning}.`);
         this.calculateSectorForces();
+        this.callbacks.onLineupChange(this.getLiveState());
       }
     } else {
       // Sem reservas disponíveis! Joga com um a menos no setor
@@ -322,6 +466,102 @@ export class MatchSimulation {
         this.calculateSectorForces();
       }
     }
+  }
+
+  substitutePlayer(team, outPlayerId, inPlayerId) {
+    if (this.subsMade[team] >= this.getMaxSubs()) return { ok: false, message: 'Limite de substituições atingido.' };
+    if (!this.canUseSubOpportunity(team)) return { ok: false, message: 'Limite de momentos de substituição atingido.' };
+    const lineup = team === 'A' ? this.lineupA : this.lineupB;
+    const bench = team === 'A' ? this.benchA : this.benchB;
+    const outSector = Object.keys(lineup).find(pos => lineup[pos].some(player => player.id === outPlayerId));
+    const benchIndex = bench.findIndex(player => player.id === inPlayerId);
+    if (!outSector || benchIndex === -1) return { ok: false, message: 'Escolha inválida.' };
+    if (this.pendingInjury?.team === team && this.pendingInjury.playerId !== outPlayerId) {
+      return { ok: false, message: 'Você precisa substituir o jogador lesionado.' };
+    }
+
+    const outIndex = lineup[outSector].findIndex(player => player.id === outPlayerId);
+    const outPlayer = lineup[outSector][outIndex];
+    const inPlayer = bench.splice(benchIndex, 1)[0];
+    if (inPlayer.matchBaseForce == null) inPlayer.matchBaseForce = inPlayer.force;
+    if (inPlayer.matchEnergy == null) inPlayer.matchEnergy = 100;
+
+    lineup[outSector][outIndex] = inPlayer;
+    bench.push(outPlayer);
+    this.subsMade[team]++;
+    this.registerSubOpportunity(team);
+    this.usedSubIds[team].push(inPlayer.id);
+    this.managedStarterIds[team].push(outPlayer.id);
+
+    if (inPlayer.pos !== outSector) {
+      inPlayer.force = Math.max(30, Math.round(this.calculateLiveForce(inPlayer) * 0.8));
+    } else {
+      inPlayer.force = this.calculateLiveForce(inPlayer);
+    }
+
+    this.calculateSectorForces();
+    this.addLog('info', `${this.minute}' - Substituição: sai ${outPlayer.name}, entra ${inPlayer.name}. Restam ${this.getMaxSubs() - this.subsMade[team]} trocas.`);
+    if (this.pendingInjury?.team === team && this.pendingInjury.playerId === outPlayerId) {
+      this.pendingInjury = null;
+    }
+    this.callbacks.onLineupChange(this.getLiveState());
+    return { ok: true };
+  }
+
+  getMaxSubs() {
+    return this.inExtraTime ? this.extraTimeMaxSubs : this.maxSubs;
+  }
+
+  getMaxSubOpportunities() {
+    return this.inExtraTime ? this.extraTimeMaxSubOpportunities : this.maxSubOpportunities;
+  }
+
+  isFreeSubstitutionMoment() {
+    const isHalftime = this.minute === 45 && this.halftimeTaken && !this.inExtraTime && !this.isPlaying;
+    const isBeforeExtraTime = this.minute === 90 && this.inExtraTime && !this.isPlaying;
+    const isExtraHalftime = this.minute === 105 && this.extraHalftimeTaken && !this.isPlaying;
+    return isHalftime || isBeforeExtraTime || isExtraHalftime;
+  }
+
+  getSubOpportunityKey() {
+    if (this.isFreeSubstitutionMoment()) return null;
+    return this.inExtraTime ? `ET:${this.minute}` : `REG:${this.minute}`;
+  }
+
+  canUseSubOpportunity(team) {
+    const key = this.getSubOpportunityKey();
+    if (!key || this.subOpportunityMoments[team].has(key)) return true;
+    return this.subOpportunityMoments[team].size < this.getMaxSubOpportunities();
+  }
+
+  registerSubOpportunity(team) {
+    const key = this.getSubOpportunityKey();
+    if (key) this.subOpportunityMoments[team].add(key);
+  }
+
+  getLiveState() {
+    return {
+      lineupA: this.lineupA,
+      lineupB: this.lineupB,
+      benchA: this.benchA,
+      benchB: this.benchB,
+      subsMade: this.subsMade,
+      maxSubs: this.getMaxSubs(),
+      subOpportunitiesUsed: {
+        A: this.subOpportunityMoments.A.size,
+        B: this.subOpportunityMoments.B.size
+      },
+      maxSubOpportunities: this.getMaxSubOpportunities(),
+      freeSubstitutionMoment: this.isFreeSubstitutionMoment(),
+      pendingInjury: this.pendingInjury,
+      forcesA: this.forcesA,
+      forcesB: this.forcesB
+    };
+  }
+
+  getAllLineupPlayers(team) {
+    const lineup = team === 'A' ? this.lineupA : this.lineupB;
+    return ['GOL', 'DEF', 'MEI', 'ATA'].flatMap(pos => lineup[pos] || []);
   }
 
   removePlayerFromLineup(team, player) {
@@ -357,7 +597,11 @@ export class MatchSimulation {
       scoreB: this.scoreB,
       goals: this.goalsLog,
       events: this.eventsLog,
-      stats: stats
+      stats: stats,
+      cards: this.cardsLog,
+      injuries: this.injuriesLog,
+      usedSubIds: this.usedSubIds,
+      managedStarterIds: this.managedStarterIds
     });
   }
 
