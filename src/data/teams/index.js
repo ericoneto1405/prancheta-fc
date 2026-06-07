@@ -31,6 +31,9 @@ import belgica from "./belgica.js";
 import egito from "./egito.js";
 import ira from "./ira.js";
 import novaZelandia from "./novaZelandia.js";
+import argelia from "./argelia.js";
+import austria from "./austria.js";
+import jordania from "./jordania.js";
 import portugal from "./portugal.js";
 import congo from "./congo.js";
 import uzbequistao from "./uzbequistao.js";
@@ -78,6 +81,9 @@ export const teamsData = {
   "egito": egito,
   "ira": ira,
   "novaZelandia": novaZelandia,
+  "argelia": argelia,
+  "austria": austria,
+  "jordania": jordania,
   "portugal": portugal,
   "congo": congo,
   "uzbequistao": uzbequistao,

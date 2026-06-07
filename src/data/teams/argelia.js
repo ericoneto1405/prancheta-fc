@@ -1,0 +1,40 @@
+const team = {
+  id: "argelia",
+  name: "Raposas do Deserto",
+  realName: "Argélia",
+  shortName: "ALG",
+  primaryColor: "#006633",
+  secondaryColor: "#FFFFFF",
+  textColor: "#FFFFFF",
+  badgeEmoji: "🇩🇿",
+  players: [
+    { id: "alg_1", name: "Samir Luvas", pos: "GOL", force: 75 },
+    { id: "alg_12", name: "Nadir Muralha", pos: "GOL", force: 74 },
+    { id: "alg_22", name: "Karim Poste", pos: "GOL", force: 73 },
+    { id: "alg_2", name: "Yanis Lateral", pos: "DEF", force: 75 },
+    { id: "alg_3", name: "Rami Rocha", pos: "DEF", force: 75 },
+    { id: "alg_4", name: "Adel Trava", pos: "DEF", force: 76 },
+    { id: "alg_5", name: "Nabil Forte", pos: "DEF", force: 74 },
+    { id: "alg_13", name: "Omar Corte", pos: "DEF", force: 73 },
+    { id: "alg_15", name: "Hadi Escudo", pos: "DEF", force: 74 },
+    { id: "alg_16", name: "Farid Areia", pos: "DEF", force: 72 },
+    { id: "alg_24", name: "Walid Ferro", pos: "DEF", force: 72 },
+    { id: "alg_6", name: "Sofiane Regente", pos: "MEI", force: 76 },
+    { id: "alg_7", name: "Amir Vento", pos: "MEI", force: 75 },
+    { id: "alg_8", name: "Bilal Passe", pos: "MEI", force: 75 },
+    { id: "alg_10", name: "Riyad Magia", pos: "MEI", force: 78 },
+    { id: "alg_11", name: "Ismael Toque", pos: "MEI", force: 74 },
+    { id: "alg_14", name: "Hakim Giro", pos: "MEI", force: 73 },
+    { id: "alg_18", name: "Zine Pulso", pos: "MEI", force: 72 },
+    { id: "alg_20", name: "Mounir Ponte", pos: "MEI", force: 72 },
+    { id: "alg_9", name: "Said Faro", pos: "ATA", force: 76 },
+    { id: "alg_17", name: "Anis Flecha", pos: "ATA", force: 75 },
+    { id: "alg_19", name: "Kamel Canhao", pos: "ATA", force: 74 },
+    { id: "alg_21", name: "Tariq Final", pos: "ATA", force: 73 },
+    { id: "alg_23", name: "Rachid Sprint", pos: "ATA", force: 72 },
+    { id: "alg_25", name: "Ilyes Finta", pos: "ATA", force: 72 },
+    { id: "alg_26", name: "Malik Rede", pos: "ATA", force: 71 }
+  ]
+};
+
+export default team;

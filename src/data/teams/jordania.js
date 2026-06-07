@@ -1,0 +1,40 @@
+const team = {
+  id: "jordania",
+  name: "Reino Haxemita",
+  realName: "Jordânia",
+  shortName: "JOR",
+  primaryColor: "#007A3D",
+  secondaryColor: "#CE1126",
+  textColor: "#FFFFFF",
+  badgeEmoji: "🇯🇴",
+  players: [
+    { id: "jor_1", name: "Omar Luvas", pos: "GOL", force: 72 },
+    { id: "jor_12", name: "Zaid Barreira", pos: "GOL", force: 71 },
+    { id: "jor_22", name: "Fadi Salto", pos: "GOL", force: 70 },
+    { id: "jor_2", name: "Yousef Linha", pos: "DEF", force: 72 },
+    { id: "jor_3", name: "Hassan Pedra", pos: "DEF", force: 72 },
+    { id: "jor_4", name: "Mahmoud Corte", pos: "DEF", force: 73 },
+    { id: "jor_5", name: "Tamer Escudo", pos: "DEF", force: 72 },
+    { id: "jor_13", name: "Nizar Trava", pos: "DEF", force: 71 },
+    { id: "jor_15", name: "Basel Ponta", pos: "DEF", force: 70 },
+    { id: "jor_16", name: "Rami Muralha", pos: "DEF", force: 70 },
+    { id: "jor_24", name: "Khaled Sombra", pos: "DEF", force: 69 },
+    { id: "jor_6", name: "Saleh Motor", pos: "MEI", force: 73 },
+    { id: "jor_7", name: "Anas Toque", pos: "MEI", force: 72 },
+    { id: "jor_8", name: "Laith Giro", pos: "MEI", force: 72 },
+    { id: "jor_10", name: "Musa Passe", pos: "MEI", force: 74 },
+    { id: "jor_11", name: "Ibrahim Finta", pos: "MEI", force: 72 },
+    { id: "jor_14", name: "Yazan Trilho", pos: "MEI", force: 71 },
+    { id: "jor_18", name: "Amjad Ponte", pos: "MEI", force: 70 },
+    { id: "jor_20", name: "Firas Ritmo", pos: "MEI", force: 70 },
+    { id: "jor_9", name: "Ali Area", pos: "ATA", force: 73 },
+    { id: "jor_17", name: "Nour Raio", pos: "ATA", force: 72 },
+    { id: "jor_19", name: "Karam Chute", pos: "ATA", force: 71 },
+    { id: "jor_21", name: "Sami Flecha", pos: "ATA", force: 71 },
+    { id: "jor_23", name: "Malek Rede", pos: "ATA", force: 70 },
+    { id: "jor_25", name: "Asem Final", pos: "ATA", force: 70 },
+    { id: "jor_26", name: "Tariq Veloz", pos: "ATA", force: 69 }
+  ]
+};
+
+export default team;

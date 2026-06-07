@@ -26,10 +26,31 @@
             <div class="decor-ball"></div>
           </div>
 
+          <div id="auth-panel" class="auth-panel">
+            <div id="auth-message" class="form-message"></div>
+            <input id="auth-name" class="text-input" type="text" placeholder="Seu nome" autocomplete="name" />
+            <input id="auth-email" class="text-input" type="email" placeholder="E-mail" autocomplete="email" />
+            <input id="auth-password" class="text-input" type="password" placeholder="Senha" autocomplete="current-password" />
+            <div class="auth-actions">
+              <button id="btn-login" class="btn btn-secondary">Entrar</button>
+              <button id="btn-register" class="btn btn-secondary">Cadastrar</button>
+            </div>
+          </div>
+
+          <div id="user-panel" class="user-panel hidden">
+            <span id="user-greeting">Treinador conectado</span>
+            <button id="btn-logout" class="btn btn-secondary">Sair</button>
+          </div>
+
           <div class="action-area">
             <button id="btn-start-new" class="btn btn-primary btn-glow">
-              Iniciar Amistoso da Copa
+              Iniciar Campanha da Copa
             </button>
+          </div>
+
+          <div class="ranking-panel">
+            <h3>Ranking Global</h3>
+            <div id="ranking-list" class="ranking-list"></div>
           </div>
         </div>
       </section>
@@ -47,23 +68,12 @@
           <div class="setup-grid">
             <!-- Coluna Esquerda: Escolha de Times e Tática -->
             <div class="setup-col-left">
-              <div class="selection-card glass-panel">
-                <h3>Escolha quem voce vai treinar</h3>
+            <div class="selection-card glass-panel">
+              <h3>Escolha quem voce vai treinar</h3>
+                <div id="campaign-setup-info" class="campaign-info"></div>
                 <div id="coach-team-list" class="coach-team-list"></div>
-                
-                <div class="team-selectors-row">
-                  <div class="selector-wrapper">
-                    <label for="select-team-a">Sua Seleção</label>
-                    <select id="select-team-a" class="custom-select"></select>
-                  </div>
-                  
-                  <div class="vs-badge">VS</div>
-                  
-                  <div class="selector-wrapper">
-                    <label for="select-team-b">Seleção Adversária</label>
-                    <select id="select-team-b" class="custom-select"></select>
-                  </div>
-                </div>
+                <select id="select-team-a" class="hidden" aria-hidden="true" tabindex="-1"></select>
+                <select id="select-team-b" class="hidden" aria-hidden="true" tabindex="-1"></select>
               </div>
 
               <div class="tactics-card glass-panel">
@@ -228,7 +238,7 @@
         <div class="post-container glass-panel">
           <div class="post-header">
             <h2>Fim da Partida</h2>
-            <p class="subtitle">Resumo Estatístico Oficial</p>
+            <p id="post-subtitle" class="subtitle">Resumo Estatístico Oficial</p>
           </div>
 
           <div class="post-scoreboard">
@@ -297,9 +307,11 @@
             </div>
           </div>
 
+          <div id="campaign-score-panel" class="campaign-score-panel hidden"></div>
+
           <div class="post-footer">
             <button id="btn-play-again" class="btn btn-primary btn-glow btn-wide">
-              Jogar Novamente 🔄
+              Continuar
             </button>
           </div>
         </div>

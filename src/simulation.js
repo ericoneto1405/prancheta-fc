@@ -207,10 +207,14 @@ export class MatchSimulation {
 
     const tData = team === 'A' ? this.teamA : this.teamB;
     const emote = team === 'A' ? "⚽🔥" : "⚽💀";
+    const lineup = team === 'A' ? this.lineupA : this.lineupB;
+    const creators = [...(lineup.MEI || []), ...(lineup.ATA || [])].filter(p => p.id !== player.id);
+    const assist = creators.length ? creators[Math.floor(Math.random() * creators.length)].name : null;
     
     this.goalsLog.push({
       team: team,
       player: player.name,
+      assist: assist,
       minute: this.minute
     });
 

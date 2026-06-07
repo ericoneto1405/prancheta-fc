@@ -1,0 +1,40 @@
+const team = {
+  id: "austria",
+  name: "Danúbio",
+  realName: "Áustria",
+  shortName: "AUT",
+  primaryColor: "#ED2939",
+  secondaryColor: "#FFFFFF",
+  textColor: "#FFFFFF",
+  badgeEmoji: "🇦🇹",
+  players: [
+    { id: "aut_1", name: "Lukas Luvas", pos: "GOL", force: 77 },
+    { id: "aut_12", name: "Felix Muro", pos: "GOL", force: 75 },
+    { id: "aut_22", name: "Gregor Alto", pos: "GOL", force: 74 },
+    { id: "aut_2", name: "Tobias Linha", pos: "DEF", force: 76 },
+    { id: "aut_3", name: "Martin Rocha", pos: "DEF", force: 77 },
+    { id: "aut_4", name: "Stefan Ferro", pos: "DEF", force: 77 },
+    { id: "aut_5", name: "David Corte", pos: "DEF", force: 76 },
+    { id: "aut_13", name: "Jonas Ponte", pos: "DEF", force: 75 },
+    { id: "aut_15", name: "Rafael Trava", pos: "DEF", force: 75 },
+    { id: "aut_16", name: "Noah Lado", pos: "DEF", force: 74 },
+    { id: "aut_24", name: "Emil Pista", pos: "DEF", force: 73 },
+    { id: "aut_6", name: "Florian Maestro", pos: "MEI", force: 78 },
+    { id: "aut_7", name: "Marcel Pulmao", pos: "MEI", force: 77 },
+    { id: "aut_8", name: "Simon Regua", pos: "MEI", force: 77 },
+    { id: "aut_10", name: "Konrad Classe", pos: "MEI", force: 78 },
+    { id: "aut_11", name: "Paul Giro", pos: "MEI", force: 76 },
+    { id: "aut_14", name: "Leon Passe", pos: "MEI", force: 75 },
+    { id: "aut_18", name: "Armin Valsa", pos: "MEI", force: 74 },
+    { id: "aut_20", name: "Niklas Norte", pos: "MEI", force: 74 },
+    { id: "aut_9", name: "Markus Area", pos: "ATA", force: 78 },
+    { id: "aut_17", name: "Julian Raio", pos: "ATA", force: 77 },
+    { id: "aut_19", name: "Dominik Bomba", pos: "ATA", force: 76 },
+    { id: "aut_21", name: "Theo Finta", pos: "ATA", force: 75 },
+    { id: "aut_23", name: "Rene Golpe", pos: "ATA", force: 74 },
+    { id: "aut_25", name: "Kevin Chute", pos: "ATA", force: 74 },
+    { id: "aut_26", name: "Milan Frente", pos: "ATA", force: 73 }
+  ]
+};
+
+export default team;
