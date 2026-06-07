@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Prancheta FC - World Cup Retro Manager</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <!-- Importação de fonte moderna e esportiva do Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  </head>
+  <body>
+    <div id="app">
+      <!-- TELA 1: MENU INICIAL -->
+      <section id="screen-menu" class="app-screen active">
+        <div class="menu-container glass-panel">
+          <div class="logo-area">
+            <span class="badge-icon">⚽</span>
+            <h1>PRANCHETA <span class="highlight">FC</span></h1>
+          </div>
+          
+          <div class="menu-card-decor">
+            <div class="decor-pitch-line"></div>
+            <div class="decor-ball"></div>
+          </div>
+
+          <div class="action-area">
+            <button id="btn-start-new" class="btn btn-primary btn-glow">
+              Iniciar Amistoso da Copa
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 2: CONFIGURAÇÃO E ESCALAÇÃO (PRÉ-JOGO) -->
+      <section id="screen-setup" class="app-screen">
+        <div class="setup-container">
+          <!-- Cabeçalho -->
+          <div class="setup-header glass-panel">
+            <button id="btn-back-menu" class="btn btn-secondary btn-icon-only">←</button>
+            <h2>Preparação da Partida</h2>
+            <div style="width: 40px;"></div> <!-- Spacer para centralizar -->
+          </div>
+
+          <div class="setup-grid">
+            <!-- Coluna Esquerda: Escolha de Times e Tática -->
+            <div class="setup-col-left">
+              <div class="selection-card glass-panel">
+                <h3>Escolha quem voce vai treinar</h3>
+                <div id="coach-team-list" class="coach-team-list"></div>
+                
+                <div class="team-selectors-row">
+                  <div class="selector-wrapper">
+                    <label for="select-team-a">Sua Seleção</label>
+                    <select id="select-team-a" class="custom-select"></select>
+                  </div>
+                  
+                  <div class="vs-badge">VS</div>
+                  
+                  <div class="selector-wrapper">
+                    <label for="select-team-b">Seleção Adversária</label>
+                    <select id="select-team-b" class="custom-select"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="tactics-card glass-panel">
+                <h3>Estratégia da Sua Seleção</h3>
+                
+                <div class="tactic-selectors-row">
+                  <div class="selector-wrapper">
+                    <label for="select-formation-a">Formação</label>
+                    <select id="select-formation-a" class="custom-select">
+                      <option value="4-4-2">4-4-2</option>
+                      <option value="4-3-3">4-3-3</option>
+                      <option value="3-5-2">3-5-2</option>
+                      <option value="5-4-1">5-4-1</option>
+                      <option value="4-2-3-1">4-2-3-1</option>
+                    </select>
+                  </div>
+                  
+                  <div class="selector-wrapper">
+                    <label>Postura Inicial</label>
+                    <div class="posture-group">
+                      <button class="btn-posture active" data-posture="defensiva">Defensiva</button>
+                      <button class="btn-posture" data-posture="equilibrada">Equilibrada</button>
+                      <button class="btn-posture" data-posture="ofensiva">Ofensiva</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="sector-forces-display">
+                  <div class="force-item">
+                    <span class="force-label">Defesa</span>
+                    <div class="force-bar-bg"><div id="force-def-bar" class="force-bar-fill" style="width: 80%"></div></div>
+                    <span id="force-def-val" class="force-value">80</span>
+                  </div>
+                  <div class="force-item">
+                    <span class="force-label">Meio</span>
+                    <div class="force-bar-bg"><div id="force-mei-bar" class="force-bar-fill" style="width: 85%"></div></div>
+                    <span id="force-mei-val" class="force-value">85</span>
+                  </div>
+                  <div class="force-item">
+                    <span class="force-label">Ataque</span>
+                    <div class="force-bar-bg"><div id="force-ata-bar" class="force-bar-fill" style="width: 90%"></div></div>
+                    <span id="force-ata-val" class="force-value">90</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Coluna Direita: Escalação (Titulares e Reservas) -->
+            <div class="setup-col-right glass-panel">
+              <div class="lineup-tabs-header">
+                <h3>Gerenciar Elenco</h3>
+                <span class="tip-badge">Dica: Clique em um titular e depois em um reserva para trocá-los</span>
+              </div>
+              
+              <div class="squad-tables-container">
+                <div class="squad-section">
+                  <h4>Titulares (<span id="titulars-count">11</span>/11)</h4>
+                  <div id="titulars-list" class="players-grid-list"></div>
+                </div>
+
+                <div class="squad-section">
+                  <h4>Reservas (<span id="reserves-count">5</span>/5)</h4>
+                  <div id="reserves-list" class="players-grid-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="setup-footer">
+            <button id="btn-enter-pitch" class="btn btn-primary btn-glow btn-wide">
+              ENTRAR EM CAMPO 🏟️
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 3: SIMULAÇÃO AO VIVO DA PARTIDA -->
+      <section id="screen-match" class="app-screen">
+        <!-- Overlay de GOL -->
+        <div id="gol-overlay" class="gol-overlay-hidden">
+          <div class="gol-content">
+            <h1 class="gol-title">GOL!!</h1>
+            <div id="gol-author" class="gol-player-name">Neymarck</div>
+            <div id="gol-team-badge" class="gol-badge">🇧🇷 BRAZYL</div>
+          </div>
+        </div>
+
+        <div class="match-container">
+          <!-- Painel Superior: Placar e Tempo -->
+          <div class="match-scorebar glass-panel">
+            <div class="score-team team-home">
+              <span class="team-badge" id="hud-badge-a">🇧🇷</span>
+              <span class="team-name" id="hud-name-a">Brazyl</span>
+            </div>
+            
+            <div class="score-display">
+              <div class="score-numbers">
+                <span id="hud-score-a">0</span>
+                <span class="score-divider">:</span>
+                <span id="hud-score-b">0</span>
+              </div>
+              <div class="match-timer" id="hud-timer">00'</div>
+            </div>
+
+            <div class="score-team team-away">
+              <span class="team-name" id="hud-name-b">Argentyna</span>
+              <span class="team-badge" id="hud-badge-b">🇦🇷</span>
+            </div>
+          </div>
+
+          <div class="match-body-layout">
+            <!-- Esquerda: Campo de Futebol 2D -->
+            <div class="field-view-wrapper glass-panel">
+              <div class="field-container">
+                <!-- O campo de futebol real que o JS manipula -->
+                <div class="soccer-field" id="soccer-pitch">
+                  <!-- Gols e redes -->
+                  <div class="goal goal-top"></div>
+                  <div class="goal goal-bottom"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Direita: Transmissão / Logs e Controles em tempo real -->
+            <div class="match-info-sidebar">
+              <!-- Controles Táticos ao vivo -->
+              <div class="live-controls-card glass-panel">
+                <h4>Postura da Seleção ao Vivo</h4>
+                <div class="posture-group live-posture-selector">
+                  <button class="btn-posture-live" data-posture="defensiva">Defensiva</button>
+                  <button class="btn-posture-live" data-posture="equilibrada">Equilibrada</button>
+                  <button class="btn-posture-live" data-posture="ofensiva">Ofensiva</button>
+                </div>
+
+                <div class="time-controls-row">
+                  <div class="time-speed-selectors">
+                    <button class="btn-speed active" data-speed="400">1x</button>
+                    <button class="btn-speed" data-speed="200">2x</button>
+                    <button class="btn-speed" data-speed="100">3x</button>
+                  </div>
+                  <button id="btn-pause-match" class="btn btn-secondary btn-icon-text">
+                    <span id="btn-pause-icon">⏸️</span> <span id="btn-pause-text">Pausar</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Logs/Feed da Transmissão -->
+              <div class="match-feed-card glass-panel">
+                <div class="card-header-feed">
+                  <h4>Transmissão Minuto a Minuto</h4>
+                  <span class="live-pulse"></span>
+                </div>
+                <div id="match-logs-feed" class="logs-feed-container"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 4: RESUMO PÓS-JOGO -->
+      <section id="screen-post" class="app-screen">
+        <div class="post-container glass-panel">
+          <div class="post-header">
+            <h2>Fim da Partida</h2>
+            <p class="subtitle">Resumo Estatístico Oficial</p>
+          </div>
+
+          <div class="post-scoreboard">
+            <div class="post-team">
+              <span class="post-badge" id="post-badge-a">🇧🇷</span>
+              <span class="post-team-name" id="post-name-a">Brazyl</span>
+            </div>
+            <div class="post-final-score">
+              <span id="post-score-a">2</span>
+              <span class="divider">-</span>
+              <span id="post-score-b">1</span>
+            </div>
+            <div class="post-team">
+              <span class="post-team-name" id="post-name-b">Argentyna</span>
+              <span class="post-badge" id="post-badge-b">🇦🇷</span>
+            </div>
+          </div>
+
+          <!-- Quem fez os gols -->
+          <div class="goals-timeline-container" id="post-goals-timeline">
+            <!-- Inserido via JS -->
+          </div>
+
+          <!-- Estatísticas -->
+          <div class="stats-comparison-container">
+            <h3>Estatísticas da Partida</h3>
+            
+            <div class="stat-row">
+              <div class="stat-num" id="stat-val-a-possession">50%</div>
+              <div class="stat-title">Posse de Bola</div>
+              <div class="stat-num" id="stat-val-b-possession">50%</div>
+            </div>
+            <div class="stat-bar-wrapper">
+              <div class="stat-bar-fill-a" id="stat-bar-a-possession" style="width: 50%"></div>
+              <div class="stat-bar-fill-b" id="stat-bar-b-possession" style="width: 50%"></div>
+            </div>
+
+            <div class="stat-row">
+              <div class="stat-num" id="stat-val-a-shots">12</div>
+              <div class="stat-title">Finalizações</div>
+              <div class="stat-num" id="stat-val-b-shots">8</div>
+            </div>
+            <div class="stat-bar-wrapper">
+              <div class="stat-bar-fill-a" id="stat-bar-a-shots" style="width: 60%"></div>
+              <div class="stat-bar-fill-b" id="stat-bar-b-shots" style="width: 40%"></div>
+            </div>
+
+            <div class="stat-row">
+              <div class="stat-num" id="stat-val-a-corners">5</div>
+              <div class="stat-title">Escanteios</div>
+              <div class="stat-num" id="stat-val-b-corners">3</div>
+            </div>
+            <div class="stat-bar-wrapper">
+              <div class="stat-bar-fill-a" id="stat-bar-a-corners" style="width: 62%"></div>
+              <div class="stat-bar-fill-b" id="stat-bar-b-corners" style="width: 38%"></div>
+            </div>
+
+            <div class="stat-row">
+              <div class="stat-num" id="stat-val-a-fouls">8</div>
+              <div class="stat-title">Faltas Cometidas</div>
+              <div class="stat-num" id="stat-val-b-fouls">11</div>
+            </div>
+            <div class="stat-bar-wrapper">
+              <div class="stat-bar-fill-a" id="stat-bar-a-fouls" style="width: 42%"></div>
+              <div class="stat-bar-fill-b" id="stat-bar-b-fouls" style="width: 58%"></div>
+            </div>
+          </div>
+
+          <div class="post-footer">
+            <button id="btn-play-again" class="btn btn-primary btn-glow btn-wide">
+              Jogar Novamente 🔄
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Script principal compilado pelo Vite -->
+    <script type="module" src="/main.js"></script>
+  </body>
+</html>
